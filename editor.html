@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Particle Flight — редактор</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+    --bg: #15161a; --panel: #1d1f25; --panel2: #24272f; --line: #2f333d;
+    --text: #e6e7ea; --muted: #9aa0ab; --accent: #ff7a2f; --accent2: #ffb36b;
+    --ok: #3fb950; --err: #f85149; --a: #3fb950; --b: #ff5a4f; --c: #4aa3ff;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; grid-template-columns: 380px 1fr; overflow: hidden; }
+#side { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding-bottom: 40px; }
+#main { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; min-height: 0; }
+header { padding: 12px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
+header h1 { margin: 0 0 8px; font-size: 15px; font-weight: 600; letter-spacing: .2px; }
+header h1 span { color: var(--accent); }
+details { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; padding: 10px 14px; font-weight: 600; user-select: none; list-style: none; display: flex; align-items: center; gap: 8px; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+details[open] > summary::before { transform: rotate(90deg); }
+.sec { padding: 2px 14px 12px; }
+.row { display: grid; grid-template-columns: 118px 1fr 66px; gap: 8px; align-items: center; margin: 5px 0; }
+.row label { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.check { grid-template-columns: 118px 1fr; }
+.row .null { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=number], input[type=text], select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 5px; font: inherit; }
+input[type=number]:disabled, input[type=range]:disabled { opacity: .35; }
+input[type=color] { width: 42px; height: 24px; border: 1px solid var(--line); background: none; padding: 0; border-radius: 4px; }
+input[type=checkbox] { accent-color: var(--accent); }
+button, .btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 10px; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+button:hover, .btn:hover { border-color: #4a505c; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #1a0d03; font-weight: 600; }
+button.primary:hover { background: var(--accent2); }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.hint { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
+.hint b { color: var(--text); font-weight: 600; }
+input[type=file] { display: none; }
+#toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+#toolbar .grp { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+#toolbar input[type=number] { width: 72px; }
+#toolbar input[type=range] { width: 110px; }
+#stageWrap { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 14px; overflow: hidden;
+    background: repeating-conic-gradient(#1b1c20 0 25%, #202126 0 50%) 0 0 / 22px 22px; }
+#stageHost canvas { display: block; max-width: 100%; max-height: 100%; box-shadow: 0 6px 30px #0008; }
+#stageHost { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+#status { padding: 6px 14px; border-top: 1px solid var(--line); background: var(--panel); color: var(--muted); display: flex; gap: 18px; min-height: 30px; align-items: center; }
+#status .msg.err { color: var(--err); }
+#status .msg.ok { color: var(--ok); }
+#atlasView { width: 100%; image-rendering: auto; border: 1px solid var(--line); border-radius: 4px; display: block; margin: 6px 0;
+    background: repeating-conic-gradient(#222 0 25%, #2c2c2c 0 50%) 0 0 / 16px 16px; }
+.files { max-height: 90px; overflow-y: auto; color: var(--muted); font-size: 11px; background: var(--panel2); border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
+.tag { display: inline-block; padding: 1px 6px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.tag.on { color: var(--accent2); border-color: #6b3a15; }
+table.modes { width: 100%; border-collapse: collapse; }
+table.modes td, table.modes th { padding: 3px 4px; text-align: left; }
+table.modes th { color: var(--muted); font-weight: 500; }
+#drop { position: fixed; inset: 0; background: #ff7a2f22; border: 3px dashed var(--accent); display: none; align-items: center; justify-content: center; font-size: 20px; z-index: 10; pointer-events: none; }
+body.dragging #drop { display: flex; }
+kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<aside id="side">
+    <header>
+        <h1>Particle Flight <span>редактор</span></h1>
+        <div class="btns">
+            <button class="primary" id="btnPlay" title="Пробіл">▶ Запустити</button>
+            <label class="btn" title="Можна вибрати разом config.json і кадри сіквенції">📂 Відкрити файли<input type="file" id="fileAny" multiple accept=".json,image/*"></label>
+        </div>
+        <div class="btns">
+            <button id="btnExportConfig">⬇ default-config.json</button>
+            <button id="btnExportAtlas">⬇ fire.png</button>
+            <button id="btnCopyConfig" title="Скопіювати JSON у буфер">⧉ JSON</button>
+        </div>
+        <div class="hint">Перетягніть на сторінку <b>.json</b> з конфігом і/або <b>кадри</b> сіквенції. <kbd>Пробіл</kbd> — запуск.</div>
+    </header>
+
+    <details open>
+        <summary>Текстура полум'я</summary>
+        <div class="sec">
+            <div class="hint">Гра очікує атлас <b>768×400</b>: 6×5 = 30 кадрів по <b>128×80</b>. Полум'я дивиться <b>вправо</b>, кінчик — на помаранчевій лінії (x=92). Для хвоста беруться лише перші 96 px кадру (заштриховано), з 64 px вони плавно зникають.</div>
+            <div class="row check"><label>Джерело</label>
+                <div><span class="tag" id="srcTag">вбудований fire.png</span></div></div>
+            <div class="btns">
+                <label class="btn" title="Кадри: PNG/WebP, впорядковуються за назвою">🎞 Сіквенція кадрів<input type="file" id="fileSeq" multiple accept="image/*"></label>
+                <label class="btn" title="Вибрати папку з кадрами">📁 Папка<input type="file" id="fileSeqDir" webkitdirectory multiple></label>
+                <label class="btn" title="Готовий атлас 768×400">🖼 Готовий атлас<input type="file" id="fileAtlas" accept="image/*"></label>
+                <button id="btnAtlasDefault" title="Повернути вбудований fire.png">↺</button>
+            </div>
+            <div class="files" id="seqFiles" hidden></div>
+            <div id="seqControls" hidden>
+                <div class="row check"><label>Розподіл кадрів</label>
+                    <select id="seqMapping">
+                        <option value="stretch">розтягнути на 30 кадрів</option>
+                        <option value="loop">зациклити</option>
+                    </select></div>
+                <div class="row check"><label>Вписування</label>
+                    <select id="seqFit">
+                        <option value="contain">вписати (contain)</option>
+                        <option value="cover">заповнити (cover)</option>
+                        <option value="stretch">розтягнути</option>
+                        <option value="none">як є (1:1)</option>
+                    </select></div>
+                <div id="seqNums"></div>
+                <div class="row check"><label>Відзеркалити</label>
+                    <div><label><input type="checkbox" id="seqFlipX"> по X</label> &nbsp; <label><input type="checkbox" id="seqFlipY"> по Y</label></div></div>
+            </div>
+            <canvas id="atlasView" width="768" height="400"></canvas>
+            <div class="row check"><label>Напрямні</label>
+                <div><label><input type="checkbox" id="atlasGuides" checked> сітка, x=92, зона хвоста</label></div></div>
+        </div>
+    </details>
+
+    <details open>
+        <summary>Політ</summary>
+        <div class="sec" id="secFlight"></div>
+    </details>
+
+    <details>
+        <summary>Режими швидкості</summary>
+        <div class="sec" id="secModes"></div>
+    </details>
+
+    <details>
+        <summary>Іскри</summary>
+        <div class="sec" id="secSparks"></div>
+    </details>
+
+    <details>
+        <summary>Удар</summary>
+        <div class="sec" id="secImpact"></div>
+    </details>
+
+    <details>
+        <summary>Відблиск панелі</summary>
+        <div class="sec" id="secReflection">
+            <div class="hint">Підсвітка прямокутника-цілі після прильоту. На сцені панель прив'язана правим краєм до точки <b>B</b>.</div>
+        </div>
+    </details>
+
+    <details>
+        <summary>Сцена</summary>
+        <div class="sec">
+            <div class="row"><label>Розмір сцени</label>
+                <div style="display:flex;gap:4px"><input type="number" id="stageW" min="200" max="4096" step="1"><input type="number" id="stageH" min="200" max="4096" step="1"></div><span></span></div>
+            <div class="row check"><label>Колір фону</label>
+                <div style="display:flex;gap:8px;align-items:center"><input type="color" id="bgColor"><label><input type="checkbox" id="bgTransparent"> прозорий</label></div></div>
+            <div class="row check"><label>Зображення фону</label>
+                <div class="btns" style="margin:0"><label class="btn">🖼 Вибрати<input type="file" id="fileBg" accept="image/*"></label><button id="btnBgClear">✕</button></div></div>
+            <div class="row check"><label>Вписування фону</label>
+                <select id="bgFit">
+                    <option value="cover">заповнити (cover)</option>
+                    <option value="contain">вписати (contain)</option>
+                    <option value="stretch">розтягнути</option>
+                    <option value="center">по центру 1:1</option>
+                </select></div>
+            <div class="row"><label>Прозорість фону</label><input type="range" id="bgAlphaR" min="0" max="1" step="0.01"><input type="number" id="bgAlpha" min="0" max="1" step="0.01"></div>
+            <div class="row"><label>Панель: ширина</label><input type="range" id="panelWR" min="10" max="800" step="1"><input type="number" id="panelW" min="10" max="2000" step="1"></div>
+            <div class="row"><label>Панель: висота</label><input type="range" id="panelHR" min="10" max="400" step="1"><input type="number" id="panelH" min="10" max="2000" step="1"></div>
+            <div class="row"><label>Точка A (x, y)</label>
+                <div style="display:flex;gap:4px"><input type="number" id="ax"><input type="number" id="ay"></div><span></span></div>
+            <div class="row"><label>Точка B (x, y)</label>
+                <div style="display:flex;gap:4px"><input type="number" id="bx"><input type="number" id="by"></div><span></span></div>
+            <div class="btns"><button id="btnSwap">⇄ Поміняти A і B</button><button id="btnResetAll" title="Скинути все до стандартних значень">Скинути все</button></div>
+        </div>
+    </details>
+</aside>
+
+<section id="main">
+    <div id="toolbar">
+        <div class="grp"><label><input type="checkbox" id="autoRepeat"> Повтор</label>
+            <span>пауза</span><input type="number" id="repeatPause" min="0" max="10000" step="50"><span>мс</span></div>
+        <div class="grp"><label><input type="checkbox" id="liveReplay"> Перезапуск при зміні</label></div>
+        <div class="grp"><span>Швидкість</span><input type="range" id="timeScaleR" min="0" max="2" step="0.05"><input type="number" id="timeScale" min="0" max="4" step="0.05"></div>
+        <div class="grp"><label><input type="checkbox" id="showMarkers"> Маркери</label><label><input type="checkbox" id="showPath"> Траєкторія</label></div>
+        <div class="grp"><button id="btnStop">■ Стоп</button></div>
+    </div>
+    <div id="stageWrap"><div id="stageHost"></div></div>
+    <div id="status"><span class="msg" id="msg">Тягніть точки A (старт) і B (ціль) прямо на сцені.</span><span id="info"></span></div>
+</section>
+<div id="drop">Відпустіть файли: .json — конфіг, зображення — кадри сіквенції</div>
+
+<script>/*__PIXI__*/</script>
+<script>/*__ENGINE__*/</script>
+<script>
+"use strict";
+const DEFAULT_CONFIG = /*__DEFAULT_CONFIG__*/null;
+const DEFAULT_ATLAS_URL = "/*__DEFAULT_ATLAS__*/";
+const STORAGE_KEY = "particleFlightEditor.v1";
+const NESTED = ["modes", "sparks", "impact", "reflection", "events"];
+const LEGACY_KEYS = ["from", "to", "target", "targets", "atlas"];
+const ATLAS_W = 768, ATLAS_H = 400, CELL_W = 128, CELL_H = 80, COLS = 6, FRAMES = 30;
+
+const $ = (id) => document.getElementById(id);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+function mergeConfig(base, over = {}) {
+    const out = { ...base, ...over };
+    for (const k of NESTED) out[k] = { ...base[k], ...(over[k] || {}) };
+    if (over.modes) for (const m of Object.keys(over.modes)) out.modes[m] = { ...(base.modes[m] || {}), ...over.modes[m] };
+    return out;
+}
+
+// ---------------------------------------------------------------- state
+const DEFAULT_STATE = {
+    config: clone(DEFAULT_CONFIG),
+    stage: { w: 1920, h: 1080, bgColor: "#1a1020", bgTransparent: false, bgFit: "cover", bgAlpha: 1 },
+    a: { x: 1500, y: 760 },
+    b: { x: 520, y: 380 },
+    panel: { w: 300, h: 90 },
+    autoRepeat: true, repeatPause: 400, liveReplay: true, timeScale: 1,
+    showMarkers: true, showPath: true, atlasGuides: true,
+    seq: { mapping: "stretch", fit: "contain", scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false },
+};
+
+let state = loadState();
+function loadState() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (saved) {
+            const s = { ...clone(DEFAULT_STATE), ...saved };
+            s.config = mergeConfig(DEFAULT_CONFIG, saved.config || {});
+            s.stage = { ...DEFAULT_STATE.stage, ...saved.stage };
+            s.seq = { ...DEFAULT_STATE.seq, ...saved.seq };
+            s.panel = { ...DEFAULT_STATE.panel, ...saved.panel };
+            return s;
+        }
+    } catch (e) { /* зіпсований стан — беремо стандартний */ }
+    return clone(DEFAULT_STATE);
+}
+let saveTimer = 0;
+function saveState() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }, 200);
+}
+
+// ---------------------------------------------------------------- status
+function message(text, kind = "") {
+    const el = $("msg");
+    el.textContent = text;
+    el.className = "msg " + kind;
+}
+
+// ---------------------------------------------------------------- PIXI
+const app = new PIXI.Application();
+let bgGraphic, bgSprite, fxLayer, overlay, labels = {};
+let engine = null, atlasTexture = null;
+const active = new Set();
+let repeatTimer = 0, liveTimer = 0;
+
+async function initPixi() {
+    await app.init({ width: state.stage.w, height: state.stage.h, antialias: true, backgroundAlpha: 0, resolution: 1, preference: "webgl" });
+    $("stageHost").appendChild(app.canvas);
+    bgGraphic = new PIXI.Graphics();
+    bgSprite = new PIXI.Sprite();
+    fxLayer = new PIXI.Container();
+    overlay = new PIXI.Container();
+    const g = new PIXI.Graphics();
+    overlay.addChild(g);
+    overlay.g = g;
+    for (const [key, text, color] of [["a", "A", 0x3fb950], ["b", "B", 0xff5a4f], ["c1", "1", 0x4aa3ff], ["c2", "2", 0x4aa3ff]]) {
+        const t = new PIXI.Text({ text, style: { fill: 0xffffff, fontSize: 18, fontWeight: "700", fontFamily: "system-ui, sans-serif", stroke: { color: 0x000000, width: 4 } } });
+        t.anchor.set(0.5);
+        t.color = color;
+        overlay.addChild(t);
+        labels[key] = t;
+    }
+    app.stage.addChild(bgGraphic, bgSprite, fxLayer, overlay);
+    app.ticker.add((ticker) => {
+        if (!engine) return;
+        const dt = Math.min(ticker.deltaMS / 1000, 0.1) * state.timeScale;
+        if (dt > 0) engine.update(dt);
+    });
+    initPointer();
+}
+
+function applyStage() {
+    const { w, h } = state.stage;
+    app.renderer.resize(w, h);
+    bgGraphic.clear();
+    if (!state.stage.bgTransparent) bgGraphic.rect(0, 0, w, h).fill(PIXI.Color.shared.setValue(state.stage.bgColor).toNumber());
+    layoutBg();
+    drawOverlay();
+}
+
+let bgImage = null;
+function layoutBg() {
+    if (!bgImage) { bgSprite.visible = false; return; }
+    bgSprite.visible = true;
+    const { w, h } = state.stage, iw = bgImage.width, ih = bgImage.height;
+    let sx = 1, sy = 1;
+    if (state.stage.bgFit === "cover") sx = sy = Math.max(w / iw, h / ih);
+    else if (state.stage.bgFit === "contain") sx = sy = Math.min(w / iw, h / ih);
+    else if (state.stage.bgFit === "stretch") { sx = w / iw; sy = h / ih; }
+    bgSprite.scale.set(sx, sy);
+    bgSprite.position.set((w - iw * sx) / 2, (h - ih * sy) / 2);
+    bgSprite.alpha = state.stage.bgAlpha;
+}
+
+function setBackgroundImage(img) {
+    bgImage = img;
+    if (bgSprite.texture && bgSprite.texture !== PIXI.Texture.EMPTY) bgSprite.texture.destroy(true);
+    bgSprite.texture = img ? PIXI.Texture.from(img) : PIXI.Texture.EMPTY;
+    layoutBg();
+}
+
+// ---------------------------------------------------------------- trajectory (як у flight.js), лише для відображення
+function currentMode() { return state.config.modes?.[state.config.mode] || { speed: 1, bendFactor: 1 }; }
+function controlPoints() {
+    const c = state.config, s = c.scale || 1;
+    if (Array.isArray(c.curve) && c.curve.length === 2) return c.curve.map((p) => ({ x: p.x, y: p.y }));
+    const from = { x: state.a.x / s, y: state.a.y / s }, to = { x: state.b.x / s, y: state.b.y / s };
+    const dx = to.x - from.x, dy = to.y - from.y, dist = Math.hypot(dx, dy), sign = dx <= 0 ? 1 : -1;
+    const bend = c.bend * currentMode().bendFactor;
+    const arc = clamp(dist * 0.29, 45, 290) * bend;
+    return [
+        { x: (from.x - dx * 0.12) * s, y: (from.y - arc * 1.4) * s },
+        { x: (to.x - dx * 0.34) * s, y: (to.y + sign * dy * 0.06 - arc * 0.7) * s },
+    ];
+}
+function flightDurationMs() {
+    const c = state.config;
+    if (Number.isFinite(c.durationMs)) return c.durationMs;
+    const dist = Math.hypot(state.b.x - state.a.x, state.b.y - state.a.y);
+    return (510 + Math.min(dist, 1400) * 0.38) / currentMode().speed;
+}
+function panelRect() {
+    const { w, h } = state.panel;
+    return { x: state.b.x - w, y: state.b.y - h / 2, width: w, height: h };
+}
+
+function drawOverlay() {
+    if (!overlay) return;
+    const g = overlay.g;
+    g.clear();
+    overlay.visible = state.showMarkers || state.showPath;
+    const [c1, c2] = controlPoints();
+    const custom = Array.isArray(state.config.curve);
+    if (state.showPath) {
+        const { a, b } = state;
+        g.moveTo(a.x, a.y);
+        for (let i = 1; i <= 48; i++) {
+            const u = i / 48, v = 1 - u;
+            g.lineTo(v * v * v * a.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u * u * u * b.x, v * v * v * a.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u * u * u * b.y);
+        }
+        g.stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
+    }
+    if (state.config.reflection?.enabled) {
+        const r = panelRect();
+        g.roundRect(r.x, r.y, r.width, r.height, state.config.reflection.radius || 0).stroke({ width: 2, color: 0xffb36b, alpha: 0.6 });
+    }
+    const showMarkers = state.showMarkers;
+    labels.a.visible = labels.b.visible = showMarkers;
+    labels.c1.visible = labels.c2.visible = showMarkers && custom;
+    if (showMarkers) {
+        if (custom) {
+            g.moveTo(state.a.x, state.a.y).lineTo(c1.x, c1.y).stroke({ width: 1, color: 0x4aa3ff, alpha: 0.6 });
+            g.moveTo(state.b.x, state.b.y).lineTo(c2.x, c2.y).stroke({ width: 1, color: 0x4aa3ff, alpha: 0.6 });
+            for (const [p, key] of [[c1, "c1"], [c2, "c2"]]) {
+                g.circle(p.x, p.y, 13).fill({ color: 0x4aa3ff, alpha: 0.85 }).stroke({ width: 2, color: 0xffffff });
+                labels[key].position.set(p.x, p.y);
+            }
+        }
+        for (const [p, key, color] of [[state.a, "a", 0x3fb950], [state.b, "b", 0xff5a4f]]) {
+            g.circle(p.x, p.y, 17).fill({ color, alpha: 0.85 }).stroke({ width: 2, color: 0xffffff });
+            labels[key].position.set(p.x, p.y);
+        }
+    }
+    $("info").textContent = `A (${Math.round(state.a.x)}, ${Math.round(state.a.y)}) → B (${Math.round(state.b.x)}, ${Math.round(state.b.y)})  ·  політ ≈ ${Math.round(flightDurationMs())} мс  ·  режим ${state.config.mode}`;
+}
+
+// ---------------------------------------------------------------- dragging points
+function initPointer() {
+    const cv = app.canvas;
+    let drag = null;
+    const toStage = (e) => {
+        const r = cv.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * state.stage.w / r.width, y: (e.clientY - r.top) * state.stage.h / r.height };
+    };
+    const pick = (p) => {
+        if (!state.showMarkers) return null;
+        const scale = state.stage.w / cv.getBoundingClientRect().width;
+        const hit = 22 * Math.max(1, scale);
+        const cands = [["a", state.a], ["b", state.b]];
+        if (Array.isArray(state.config.curve)) cands.unshift(["c1", state.config.curve[0]], ["c2", state.config.curve[1]]);
+        let best = null, bestD = hit;
+        for (const [key, q] of cands) {
+            const d = Math.hypot(p.x - q.x, p.y - q.y);
+            if (d < bestD) { best = key; bestD = d; }
+        }
+        return best;
+    };
+    cv.addEventListener("pointerdown", (e) => {
+        const p = toStage(e);
+        drag = pick(p);
+        if (drag) { cv.setPointerCapture(e.pointerId); e.preventDefault(); }
+    });
+    cv.addEventListener("pointermove", (e) => {
+        const p = toStage(e);
+        if (!drag) { cv.style.cursor = pick(p) ? "grab" : "default"; return; }
+        cv.style.cursor = "grabbing";
+        const x = Math.round(clamp(p.x, 0, state.stage.w)), y = Math.round(clamp(p.y, 0, state.stage.h));
+        if (drag === "a" || drag === "b") Object.assign(state[drag], { x, y });
+        else Object.assign(state.config.curve[drag === "c1" ? 0 : 1], { x, y });
+        syncPointInputs();
+        drawOverlay();
+    });
+    const up = () => { if (drag) { drag = null; saveState(); scheduleLive(); } };
+    cv.addEventListener("pointerup", up);
+    cv.addEventListener("pointercancel", up);
+}
+
+// ---------------------------------------------------------------- engine / playback
+function rebuildEngine() {
+    stopAll();
+    if (engine) engine.destroy();
+    engine = null;
+    try {
+        engine = FlightEngine.createParticle(state.config, atlasTexture);
+    } catch (e) {
+        message("Помилка конфігу: " + e.message, "err");
+    }
+}
+
+function play() {
+    clearTimeout(repeatTimer);
+    if (!engine) rebuildEngine();
+    if (!engine) return;
+    try {
+        const c = state.config;
+        const handle = engine.play(fxLayer, {
+            ...clone(c),
+            from: { ...state.a },
+            to: { ...state.b },
+            panel: c.reflection?.enabled ? panelRect() : undefined,
+            events: { onArrive: true, onComplete: true, onCancel: true },
+            onComplete: () => {
+                active.delete(handle);
+                if (state.autoRepeat && !active.size) repeatTimer = setTimeout(play, state.repeatPause);
+            },
+            onCancel: () => active.delete(handle),
+        });
+        active.add(handle);
+        message("Політ запущено", "ok");
+    } catch (e) {
+        message("Помилка: " + e.message, "err");
+    }
+}
+
+function stopAll() {
+    clearTimeout(repeatTimer);
+    for (const h of [...active]) h.cancel();
+    active.clear();
+}
+
+function scheduleLive() {
+    if (!state.liveReplay) return;
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { stopAll(); play(); }, 250);
+}
+
+function onConfigChanged() {
+    saveState();
+    drawOverlay();
+    // перевіряємо значення одразу, щоб показати помилку біля сцени
+    try {
+        FlightEngine.validate?.(state.config);
+    } catch (e) { message("Помилка конфігу: " + e.message, "err"); }
+    scheduleLive();
+}
+
+// ---------------------------------------------------------------- атлас
+const atlasCanvas = document.createElement("canvas");
+atlasCanvas.width = ATLAS_W;
+atlasCanvas.height = ATLAS_H;
+let atlasSource = { kind: "default", image: null, frames: [], names: [] };
+
+function loadImage(src) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Не вдалося прочитати зображення"));
+        img.src = src;
+    });
+}
+function fileToImage(file) {
+    const url = URL.createObjectURL(file);
+    return loadImage(url).finally(() => setTimeout(() => URL.revokeObjectURL(url), 1000));
+}
+
+function drawAtlas() {
+    const ctx = atlasCanvas.getContext("2d");
+    ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
+    if (atlasSource.kind !== "sequence") {
+        ctx.drawImage(atlasSource.image, 0, 0, ATLAS_W, ATLAS_H);
+        return;
+    }
+    const s = state.seq, frames = atlasSource.frames, n = frames.length;
+    for (let i = 0; i < FRAMES; i++) {
+        const img = frames[s.mapping === "loop" ? i % n : Math.min(n - 1, Math.floor((i * n) / FRAMES))];
+        const cx = (i % COLS) * CELL_W, cy = Math.floor(i / COLS) * CELL_H;
+        const iw = img.width, ih = img.height;
+        let fx = 1, fy = 1;
+        if (s.fit === "contain") fx = fy = Math.min(CELL_W / iw, CELL_H / ih);
+        else if (s.fit === "cover") fx = fy = Math.max(CELL_W / iw, CELL_H / ih);
+        else if (s.fit === "stretch") { fx = CELL_W / iw; fy = CELL_H / ih; }
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(cx, cy, CELL_W, CELL_H);
+        ctx.clip();
+        ctx.translate(cx + CELL_W / 2 + s.offsetX, cy + CELL_H / 2 + s.offsetY);
+        ctx.rotate((s.rotation * Math.PI) / 180);
+        ctx.scale((s.flipX ? -1 : 1) * s.scale, (s.flipY ? -1 : 1) * s.scale);
+        ctx.drawImage(img, (-iw * fx) / 2, (-ih * fy) / 2, iw * fx, ih * fy);
+        ctx.restore();
+    }
+}
+
+function drawAtlasView() {
+    const view = $("atlasView"), ctx = view.getContext("2d");
+    ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
+    ctx.drawImage(atlasCanvas, 0, 0);
+    if (!state.atlasGuides) return;
+    ctx.save();
+    for (let i = 0; i < FRAMES; i++) {
+        const cx = (i % COLS) * CELL_W, cy = Math.floor(i / COLS) * CELL_H;
+        ctx.fillStyle = "rgba(74,163,255,.10)";
+        ctx.fillRect(cx + 96, cy, CELL_W - 96, CELL_H); // поза зоною хвоста
+        ctx.fillStyle = "rgba(74,163,255,.05)";
+        ctx.fillRect(cx + 64, cy, 32, CELL_H); // зона згасання хвоста
+        ctx.strokeStyle = "rgba(255,122,47,.9)";
+        ctx.beginPath(); ctx.moveTo(cx + 92.5, cy); ctx.lineTo(cx + 92.5, cy + CELL_H); ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,.18)";
+        ctx.beginPath(); ctx.moveTo(cx, cy + 40.5); ctx.lineTo(cx + CELL_W, cy + 40.5); ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,.28)";
+        ctx.strokeRect(cx + 0.5, cy + 0.5, CELL_W - 1, CELL_H - 1);
+        ctx.fillStyle = "rgba(255,255,255,.45)";
+        ctx.font = "10px system-ui";
+        ctx.fillText(String(i + 1), cx + 3, cy + 11);
+    }
+    ctx.restore();
+}
+
+let atlasTimer = 0;
+function rebuildAtlas(immediate) {
+    clearTimeout(atlasTimer);
+    const run = () => {
+        drawAtlas();
+        drawAtlasView();
+        // свіже полотно на кожну збірку: так PIXI гарантовано не підхопить старий кеш
+        const copy = document.createElement("canvas");
+        copy.width = ATLAS_W;
+        copy.height = ATLAS_H;
+        copy.getContext("2d").drawImage(atlasCanvas, 0, 0);
+        const old = atlasTexture;
+        atlasTexture = new PIXI.Texture({ source: new PIXI.CanvasSource({ resource: copy }) });
+        rebuildEngine();
+        if (old) old.destroy(true);
+        scheduleLive();
+    };
+    immediate ? run() : (atlasTimer = setTimeout(run, 120));
+}
+
+function setSourceTag() {
+    const tag = $("srcTag");
+    tag.className = "tag on";
+    if (atlasSource.kind === "default") { tag.textContent = "вбудований fire.png"; tag.className = "tag"; }
+    else if (atlasSource.kind === "atlas") tag.textContent = `атлас: ${atlasSource.names[0]}`;
+    else tag.textContent = `сіквенція: ${atlasSource.frames.length} кадр(ів)`;
+    $("seqControls").hidden = atlasSource.kind !== "sequence";
+    const list = $("seqFiles");
+    list.hidden = atlasSource.kind !== "sequence";
+    list.textContent = atlasSource.kind === "sequence" ? atlasSource.names.join(", ") : "";
+}
+
+async function useSequence(files) {
+    files = files.filter((f) => f.type.startsWith("image/")).sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+    if (!files.length) return;
+    const frames = await Promise.all(files.map(fileToImage));
+    atlasSource = { kind: "sequence", frames, names: files.map((f) => f.name) };
+    setSourceTag();
+    rebuildAtlas(true);
+    const n = frames.length;
+    message(n === FRAMES ? `Сіквенція: ${n} кадрів` : `Сіквенція: ${n} кадр(ів) → ${state.seq.mapping === "loop" ? "зациклено" : "розподілено"} на ${FRAMES}`, "ok");
+}
+
+async function useAtlasImage(file) {
+    const img = await fileToImage(file);
+    atlasSource = { kind: "atlas", image: img, frames: [], names: [file.name] };
+    setSourceTag();
+    rebuildAtlas(true);
+    if (img.width !== ATLAS_W || img.height !== ATLAS_H) message(`Атлас ${img.width}×${img.height} розтягнуто до ${ATLAS_W}×${ATLAS_H}`, "err");
+    else message("Атлас завантажено", "ok");
+}
+
+async function useDefaultAtlas() {
+    atlasSource = { kind: "default", image: await loadImage(DEFAULT_ATLAS_URL), frames: [], names: ["fire.png"] };
+    setSourceTag();
+    rebuildAtlas(true);
+}
+
+// ---------------------------------------------------------------- конфіг: імпорт / експорт
+function importConfigText(text, name = "JSON") {
+    let parsed;
+    try { parsed = JSON.parse(text); } catch (e) { message(`${name}: некоректний JSON — ${e.message}`, "err"); return; }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { message(`${name}: очікується об'єкт`, "err"); return; }
+    const notes = [];
+    // старий формат config.json (з точками та цілями гри)
+    if (parsed.from && Number.isFinite(parsed.from.x)) { state.a = { x: parsed.from.x, y: parsed.from.y }; notes.push("точку A взято з from"); }
+    const legacyTarget = parsed.to ?? (parsed.target && parsed.targets?.[parsed.target]);
+    if (legacyTarget && Number.isFinite(legacyTarget.x)) {
+        state.b = { x: legacyTarget.x, y: legacyTarget.y };
+        notes.push("точку B взято з " + (parsed.to ? "to" : `targets.${parsed.target}`));
+        if (Number.isFinite(legacyTarget.width)) state.panel = { w: legacyTarget.width, h: legacyTarget.height };
+    }
+    for (const k of LEGACY_KEYS) delete parsed[k];
+    state.config = mergeConfig(DEFAULT_CONFIG, parsed);
+    if (!state.config.modes[state.config.mode]) state.config.mode = Object.keys(state.config.modes)[0];
+    renderControls();
+    syncPointInputs();
+    onConfigChanged();
+    rebuildEngine();
+    message(`Конфіг ${name} завантажено` + (notes.length ? ` (${notes.join(", ")})` : ""), "ok");
+}
+
+function exportConfig() {
+    return JSON.stringify(state.config, null, 2) + "\n";
+}
+function download(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+async function handleFiles(fileList) {
+    const files = [...fileList];
+    const jsons = files.filter((f) => f.name.toLowerCase().endsWith(".json"));
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    for (const f of jsons) importConfigText(await f.text(), f.name);
+    if (images.length) await useSequence(images);
+    if (!jsons.length && !images.length) message("Не знайдено ні .json, ні зображень", "err");
+}
+
+// ---------------------------------------------------------------- UI конфігу
+const FLIGHT_FIELDS = [
+    { key: "durationMs", label: "Тривалість, мс", min: 50, max: 4000, step: 10, nullable: "авто", tip: "Фіксована тривалість польоту. Авто — від відстані та швидкості режиму" },
+    { key: "bend", label: "Вигин дуги", min: -2, max: 3, step: 0.01, tip: "0 — майже пряма, від'ємне — дуга в інший бік" },
+    { key: "scale", label: "Масштаб", min: 0.1, max: 3, step: 0.01, tip: "Масштаб усього ефекту" },
+    { key: "tail", label: "Довжина хвоста", min: 0, max: 3, step: 0.01 },
+    { key: "tailFadeMs", label: "Згасання хвоста, мс", min: 0, max: 3000, step: 10, nullable: "авто", tip: "Скільки хвіст гасне після прильоту" },
+    { key: "brightness", label: "Яскравість", min: 0, max: 3, step: 0.01 },
+    { key: "glow", label: "Сяйво голови", min: 0, max: 3, step: 0.01 },
+    { key: "flameFps", label: "FPS полум'я", min: 0, max: 60, step: 1 },
+    { key: "flameIntensity", label: "Язики полум'я", min: 0, max: 3, step: 0.01 },
+    { key: "seed", label: "Seed іскор", min: 0, max: 99999, step: 1, nullable: "випадковий", tip: "Фіксує випадковість іскор, щоб кадри повторювались" },
+];
+const SPARK_FIELDS = [
+    { key: "density", label: "Щільність", min: 0, max: 20, step: 0.1 },
+    { key: "speed", label: "Швидкість", min: 0, max: 3, step: 0.01 },
+    { key: "scale", label: "Розмір", min: 0, max: 3, step: 0.01 },
+    { key: "lifetime", label: "Тривалість життя", min: 0, max: 3, step: 0.01 },
+    { key: "brightness", label: "Яскравість", min: 0, max: 3, step: 0.01 },
+];
+const IMPACT_FIELDS = [
+    { key: "enabled", label: "Увімкнено", type: "bool" },
+    { key: "durationMs", label: "Тривалість, мс", min: 1, max: 3000, step: 10 },
+    { key: "scale", label: "Масштаб", min: 0, max: 3, step: 0.01 },
+    { key: "angleDeg", label: "Кут, °", min: -180, max: 180, step: 1 },
+    { key: "brightness", label: "Яскравість", min: 0, max: 3, step: 0.01 },
+    { key: "burstStrength", label: "Сила вибуху", min: 0, max: 3, step: 0.01 },
+    { key: "glow", label: "Сяйво", min: 0, max: 3, step: 0.01 },
+    { key: "sparks", label: "Уламки", min: 0, max: 3, step: 0.01 },
+];
+const REFLECTION_FIELDS = [
+    { key: "enabled", label: "Увімкнено", type: "bool", tip: "Працює лише разом з «Удар → Увімкнено»" },
+    { key: "coverage", label: "Покриття", min: 0, max: 1, step: 0.01 },
+    { key: "angleDeg", label: "Кут, °", min: -90, max: 90, step: 1 },
+    { key: "brightness", label: "Яскравість", min: 0, max: 3, step: 0.01 },
+    { key: "attackMs", label: "Наростання, мс", min: 0, max: 1000, step: 5 },
+    { key: "fadeMs", label: "Згасання, мс", min: 0, max: 2000, step: 5 },
+    { key: "offsetX", label: "Зсув X", min: -100, max: 100, step: 1 },
+    { key: "offsetY", label: "Зсув Y", min: -100, max: 100, step: 1 },
+    { key: "radius", label: "Радіус кутів", min: 0, max: 60, step: 1 },
+];
+const SEQ_FIELDS = [
+    { key: "scale", label: "Масштаб кадру", min: 0.1, max: 4, step: 0.01 },
+    { key: "offsetX", label: "Зсув X", min: -128, max: 128, step: 1 },
+    { key: "offsetY", label: "Зсув Y", min: -80, max: 80, step: 1 },
+    { key: "rotation", label: "Поворот, °", min: -180, max: 180, step: 1 },
+];
+
+// Рядок «повзунок + число». get/set читають і пишуть значення у стан.
+function numberRow(parent, f, get, set) {
+    const row = document.createElement("div");
+    row.className = "row";
+    if (f.tip) row.title = f.tip;
+    const label = document.createElement("label");
+    label.textContent = f.label;
+    const range = Object.assign(document.createElement("input"), { type: "range", min: f.min, max: f.max, step: f.step });
+    const num = Object.assign(document.createElement("input"), { type: "number", step: f.step });
+    let nullBox = null;
+    const middle = document.createElement("div");
+    if (f.nullable) {
+        middle.style.cssText = "display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center";
+        const wrap = document.createElement("label");
+        wrap.className = "null";
+        nullBox = Object.assign(document.createElement("input"), { type: "checkbox" });
+        wrap.append(nullBox, f.nullable);
+        middle.append(range, wrap);
+    } else middle.append(range);
+    const refresh = () => {
+        const v = get();
+        const isNull = v == null;
+        if (nullBox) nullBox.checked = isNull;
+        range.disabled = num.disabled = isNull;
+        const shown = isNull ? (f.fallback ?? f.min) : v;
+        range.value = shown;
+        num.value = isNull ? "" : v;
+    };
+    const commit = (raw) => {
+        const v = Number(raw);
+        if (!Number.isFinite(v)) return;
+        set(v);
+        refresh();
+    };
+    range.addEventListener("input", () => commit(range.value));
+    num.addEventListener("change", () => commit(num.value));
+    nullBox?.addEventListener("change", () => {
+        if (nullBox.checked) set(null);
+        else set(Number(range.value) || f.min);
+        refresh();
+    });
+    row.append(label, middle, num);
+    parent.append(row);
+    refresh();
+    return refresh;
+}
+
+function boolRow(parent, f, get, set) {
+    const row = document.createElement("div");
+    row.className = "row check";
+    if (f.tip) row.title = f.tip;
+    const label = document.createElement("label");
+    label.textContent = f.label;
+    const box = Object.assign(document.createElement("input"), { type: "checkbox" });
+    box.checked = !!get();
+    box.addEventListener("change", () => set(box.checked));
+    const wrap = document.createElement("div");
+    wrap.append(box);
+    row.append(label, wrap);
+    parent.append(row);
+}
+
+function groupRows(container, fields, obj, after) {
+    for (const f of fields) {
+        if (f.type === "bool") boolRow(container, f, () => obj()[f.key], (v) => { obj()[f.key] = v; after(); });
+        else numberRow(container, f, () => obj()[f.key], (v) => { obj()[f.key] = v; after(); });
+    }
+}
+
+function clearSection(id, keepHint) {
+    const el = $(id);
+    const hint = keepHint ? el.querySelector(".hint") : null;
+    el.innerHTML = "";
+    if (hint) el.append(hint);
+    return el;
+}
+
+function renderControls() {
+    const cfg = () => state.config;
+    // Політ
+    const fl = clearSection("secFlight");
+    const modeRow = document.createElement("div");
+    modeRow.className = "row check";
+    modeRow.innerHTML = "<label>Режим швидкості</label>";
+    const sel = document.createElement("select");
+    for (const m of Object.keys(state.config.modes)) sel.append(new Option(`${m} (×${state.config.modes[m].speed})`, m));
+    sel.value = state.config.mode;
+    sel.addEventListener("change", () => { state.config.mode = sel.value; onConfigChanged(); });
+    modeRow.append(sel);
+    fl.append(modeRow);
+    groupRows(fl, FLIGHT_FIELDS, cfg, onConfigChanged);
+    const curveRow = document.createElement("div");
+    curveRow.className = "row check";
+    curveRow.title = "Дві власні контрольні точки дуги (1 і 2), їх можна тягнути на сцені. Координати — у системі шару гри";
+    curveRow.innerHTML = "<label>Власна дуга</label>";
+    const curveBox = Object.assign(document.createElement("input"), { type: "checkbox", checked: Array.isArray(state.config.curve) });
+    curveBox.addEventListener("change", () => {
+        if (curveBox.checked) {
+            state.config.curve = null;
+            state.config.curve = controlPoints().map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+        } else state.config.curve = null;
+        onConfigChanged();
+    });
+    const cw = document.createElement("div");
+    cw.append(curveBox, " тягніть точки 1 і 2");
+    curveRow.append(cw);
+    fl.append(curveRow);
+
+    // Режими
+    const md = clearSection("secModes");
+    md.insertAdjacentHTML("beforeend", '<div class="hint"><b>speed</b> — множник швидкості (коли тривалість «авто»), <b>bendFactor</b> — множник вигину.</div>');
+    const table = document.createElement("table");
+    table.className = "modes";
+    table.innerHTML = "<tr><th>режим</th><th>speed</th><th>bendFactor</th></tr>";
+    for (const [name, m] of Object.entries(state.config.modes)) {
+        const tr = document.createElement("tr");
+        const td0 = document.createElement("td");
+        td0.textContent = name;
+        tr.append(td0);
+        for (const k of ["speed", "bendFactor"]) {
+            const td = document.createElement("td");
+            const inp = Object.assign(document.createElement("input"), { type: "number", step: 0.05, min: k === "speed" ? 0.001 : 0, value: m[k] });
+            inp.addEventListener("change", () => {
+                const v = Number(inp.value);
+                if (Number.isFinite(v)) { m[k] = v; onConfigChanged(); renderModeSelectLabels(sel); }
+            });
+            td.append(inp);
+            tr.append(td);
+        }
+        table.append(tr);
+    }
+    md.append(table);
+
+    groupRows(clearSection("secSparks"), SPARK_FIELDS, () => state.config.sparks, onConfigChanged);
+    groupRows(clearSection("secImpact"), IMPACT_FIELDS, () => state.config.impact, onConfigChanged);
+    groupRows(clearSection("secReflection", true), REFLECTION_FIELDS, () => state.config.reflection, onConfigChanged);
+}
+function renderModeSelectLabels(sel) {
+    for (const opt of sel.options) opt.textContent = `${opt.value} (×${state.config.modes[opt.value].speed})`;
+}
+
+function renderSeqControls() {
+    const box = $("seqNums");
+    box.innerHTML = "";
+    groupRows(box, SEQ_FIELDS, () => state.seq, () => { saveState(); rebuildAtlas(); });
+    $("seqMapping").value = state.seq.mapping;
+    $("seqFit").value = state.seq.fit;
+    $("seqFlipX").checked = state.seq.flipX;
+    $("seqFlipY").checked = state.seq.flipY;
+}
+
+// ---------------------------------------------------------------- прості контролі сцени/тулбару
+function bindPair(rangeId, numId, get, set) {
+    const r = $(rangeId), n = $(numId);
+    const refresh = () => { r.value = n.value = get(); };
+    r.addEventListener("input", () => { set(Number(r.value)); refresh(); });
+    n.addEventListener("change", () => { const v = Number(n.value); if (Number.isFinite(v)) set(v); refresh(); });
+    refresh();
+    return refresh;
+}
+function syncPointInputs() {
+    $("ax").value = Math.round(state.a.x); $("ay").value = Math.round(state.a.y);
+    $("bx").value = Math.round(state.b.x); $("by").value = Math.round(state.b.y);
+}
+let refreshers = [];
+function initStaticControls() {
+    $("stageW").value = state.stage.w;
+    $("stageH").value = state.stage.h;
+    for (const id of ["stageW", "stageH"]) $(id).addEventListener("change", () => {
+        state.stage.w = clamp(Math.round(Number($("stageW").value)) || 1920, 200, 4096);
+        state.stage.h = clamp(Math.round(Number($("stageH").value)) || 1080, 200, 4096);
+        $("stageW").value = state.stage.w; $("stageH").value = state.stage.h;
+        applyStage(); saveState();
+    });
+    $("bgColor").value = state.stage.bgColor;
+    $("bgColor").addEventListener("input", () => { state.stage.bgColor = $("bgColor").value; applyStage(); saveState(); });
+    $("bgTransparent").checked = state.stage.bgTransparent;
+    $("bgTransparent").addEventListener("change", () => { state.stage.bgTransparent = $("bgTransparent").checked; applyStage(); saveState(); });
+    $("bgFit").value = state.stage.bgFit;
+    $("bgFit").addEventListener("change", () => { state.stage.bgFit = $("bgFit").value; layoutBg(); saveState(); });
+    refreshers.push(bindPair("bgAlphaR", "bgAlpha", () => state.stage.bgAlpha, (v) => { state.stage.bgAlpha = clamp(v, 0, 1); layoutBg(); saveState(); }));
+    refreshers.push(bindPair("panelWR", "panelW", () => state.panel.w, (v) => { state.panel.w = Math.max(10, v); drawOverlay(); saveState(); scheduleLive(); }));
+    refreshers.push(bindPair("panelHR", "panelH", () => state.panel.h, (v) => { state.panel.h = Math.max(10, v); drawOverlay(); saveState(); scheduleLive(); }));
+    refreshers.push(bindPair("timeScaleR", "timeScale", () => state.timeScale, (v) => { state.timeScale = clamp(v, 0, 4); saveState(); }));
+    $("fileBg").addEventListener("change", async (e) => {
+        const f = e.target.files[0];
+        e.target.value = "";
+        if (f) { setBackgroundImage(await fileToImage(f)); message(`Фон: ${f.name}`, "ok"); }
+    });
+    $("btnBgClear").addEventListener("click", () => setBackgroundImage(null));
+    for (const [id, pt, axis] of [["ax", "a", "x"], ["ay", "a", "y"], ["bx", "b", "x"], ["by", "b", "y"]]) {
+        $(id).addEventListener("change", () => {
+            const v = Number($(id).value);
+            if (Number.isFinite(v)) state[pt][axis] = v;
+            syncPointInputs(); drawOverlay(); saveState(); scheduleLive();
+        });
+    }
+    syncPointInputs();
+    $("btnSwap").addEventListener("click", () => {
+        [state.a, state.b] = [state.b, state.a];
+        syncPointInputs(); drawOverlay(); saveState(); scheduleLive();
+    });
+    $("btnResetAll").addEventListener("click", () => {
+        if (!confirm("Скинути параметри, точки та налаштування сцени до стандартних?")) return;
+        state = clone(DEFAULT_STATE);
+        saveState();
+        renderControls(); renderSeqControls(); initToolbarValues(); refreshers.forEach((r) => r());
+        $("stageW").value = state.stage.w; $("stageH").value = state.stage.h;
+        $("bgColor").value = state.stage.bgColor; $("bgTransparent").checked = false; $("bgFit").value = state.stage.bgFit;
+        syncPointInputs(); applyStage(); rebuildAtlas(true);
+        message("Скинуто до стандартних значень", "ok");
+    });
+
+    // тулбар
+    initToolbarValues();
+    $("autoRepeat").addEventListener("change", () => { state.autoRepeat = $("autoRepeat").checked; saveState(); if (state.autoRepeat && !active.size) play(); });
+    $("repeatPause").addEventListener("change", () => { state.repeatPause = clamp(Number($("repeatPause").value) || 0, 0, 10000); saveState(); });
+    $("liveReplay").addEventListener("change", () => { state.liveReplay = $("liveReplay").checked; saveState(); });
+    $("showMarkers").addEventListener("change", () => { state.showMarkers = $("showMarkers").checked; drawOverlay(); saveState(); });
+    $("showPath").addEventListener("change", () => { state.showPath = $("showPath").checked; drawOverlay(); saveState(); });
+    $("btnStop").addEventListener("click", () => { stopAll(); message("Зупинено"); });
+    $("btnPlay").addEventListener("click", () => { stopAll(); play(); });
+
+    // атлас
+    $("fileSeq").addEventListener("change", (e) => { useSequence([...e.target.files]); e.target.value = ""; });
+    $("fileSeqDir").addEventListener("change", (e) => { useSequence([...e.target.files]); e.target.value = ""; });
+    $("fileAtlas").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) useAtlasImage(f); });
+    $("btnAtlasDefault").addEventListener("click", () => useDefaultAtlas().then(() => message("Повернуто вбудований fire.png", "ok")));
+    $("seqMapping").addEventListener("change", () => { state.seq.mapping = $("seqMapping").value; saveState(); rebuildAtlas(); });
+    $("seqFit").addEventListener("change", () => { state.seq.fit = $("seqFit").value; saveState(); rebuildAtlas(); });
+    $("seqFlipX").addEventListener("change", () => { state.seq.flipX = $("seqFlipX").checked; saveState(); rebuildAtlas(); });
+    $("seqFlipY").addEventListener("change", () => { state.seq.flipY = $("seqFlipY").checked; saveState(); rebuildAtlas(); });
+    $("atlasGuides").checked = state.atlasGuides;
+    $("atlasGuides").addEventListener("change", () => { state.atlasGuides = $("atlasGuides").checked; drawAtlasView(); saveState(); });
+
+    // імпорт / експорт
+    $("fileAny").addEventListener("change", (e) => { handleFiles(e.target.files); e.target.value = ""; });
+    $("btnExportConfig").addEventListener("click", () => download(new Blob([exportConfig()], { type: "application/json" }), "default-config.json"));
+    $("btnCopyConfig").addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(exportConfig()); message("JSON скопійовано", "ok"); }
+        catch (e) { message("Не вдалося скопіювати: " + e.message, "err"); }
+    });
+    $("btnExportAtlas").addEventListener("click", () => atlasCanvas.toBlob((b) => download(b, "fire.png"), "image/png"));
+
+    // перетягування файлів на сторінку
+    let depth = 0;
+    window.addEventListener("dragenter", (e) => { e.preventDefault(); depth++; document.body.classList.add("dragging"); });
+    window.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; document.body.classList.remove("dragging"); } });
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        depth = 0;
+        document.body.classList.remove("dragging");
+        if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
+    });
+
+    // вставка JSON з буфера (Ctrl+V поза полями вводу)
+    window.addEventListener("paste", (e) => {
+        if (e.target.closest?.("input, textarea")) return;
+        const text = e.clipboardData?.getData("text");
+        if (text && text.trim().startsWith("{")) importConfigText(text, "з буфера");
+    });
+
+    window.addEventListener("keydown", (e) => {
+        if (e.code !== "Space" || e.target.closest?.("input, select, textarea, button")) return;
+        e.preventDefault();
+        stopAll();
+        play();
+    });
+}
+function initToolbarValues() {
+    $("autoRepeat").checked = state.autoRepeat;
+    $("repeatPause").value = state.repeatPause;
+    $("liveReplay").checked = state.liveReplay;
+    $("showMarkers").checked = state.showMarkers;
+    $("showPath").checked = state.showPath;
+}
+
+// ---------------------------------------------------------------- старт
+(async function main() {
+    try {
+        await initPixi();
+        initStaticControls();
+        renderControls();
+        renderSeqControls();
+        applyStage();
+        await useDefaultAtlas();
+        play();
+    } catch (e) {
+        console.error(e);
+        message("Не вдалося запустити: " + e.message, "err");
+    }
+})();
+</script>
+</body>
+</html>
