@@ -42,5 +42,3 @@ npm run vfx-editor
 ```
 node build.js F:/BOSS/games/redhot17
 ```
-
-Рушій шукається в `src/utils/particle-flight` або `src/vfx/particle-flight`. Скрипт `build.js` вбудовує в сторінку PIXI з `node_modules`, рушій, стандартний конфіг і `fire.png`.
