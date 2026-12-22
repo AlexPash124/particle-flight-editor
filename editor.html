@@ -11,6 +11,25 @@
     --ok: #3fb950; --err: #f85149; --a: #3fb950; --b: #ff5a4f; --c: #4aa3ff;
 }
 * { box-sizing: border-box; }
+/* палітра кольорів */
+.swatch { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; box-shadow: inset 0 0 0 1px #0006; }
+.swatch:hover { border-color: var(--accent2); }
+.swatch.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+#cp { position: fixed; z-index: 50; width: 236px; padding: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px #000a; display: none; user-select: none; }
+#cp.open { display: block; }
+#cp .cp-title { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+#cp .cp-sv { position: relative; height: 150px; border-radius: 4px; cursor: crosshair; touch-action: none;
+    background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); }
+#cp .cp-hue { position: relative; height: 14px; margin-top: 8px; border-radius: 7px; cursor: pointer; touch-action: none;
+    background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+#cp .cp-knob { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #0008; pointer-events: none; }
+#cp .cp-hue .cp-knob { top: 7px; }
+#cp .cp-presets { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 10px; }
+#cp .cp-presets button { height: 20px; padding: 0; border: 1px solid #0006; border-radius: 3px; cursor: pointer; }
+#cp .cp-presets button:hover { outline: 2px solid #fff; outline-offset: 0; }
+#cp .cp-foot { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+#cp .cp-prev { width: 44px; height: 24px; border-radius: 4px; border: 1px solid var(--line); }
+#cp .cp-foot input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; grid-template-columns: 380px 1fr; overflow: hidden; }
 #side { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding-bottom: 40px; }
@@ -71,49 +90,30 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-wi
         <h1>Particle Flight <span>редактор</span></h1>
         <div class="btns">
             <button class="primary" id="btnPlay" title="Пробіл">▶ Запустити</button>
-            <label class="btn" title="Можна вибрати разом config.json і кадри сіквенції">📂 Відкрити файли<input type="file" id="fileAny" multiple accept=".json,image/*"></label>
+            <label class="btn" title="Можна вибрати разом config.json і атлас">📂 Відкрити файли<input type="file" id="fileAny" multiple accept=".json,image/*"></label>
         </div>
         <div class="btns">
             <button id="btnExportConfig">⬇ default-config.json</button>
             <button id="btnExportAtlas">⬇ fire.png</button>
             <button id="btnCopyConfig" title="Скопіювати JSON у буфер">⧉ JSON</button>
         </div>
-        <div class="hint">Перетягніть на сторінку <b>.json</b> з конфігом і/або <b>кадри</b> сіквенції. <kbd>Пробіл</kbd> — запуск.</div>
+        <div class="hint">Перетягніть на сторінку <b>.json</b> з конфігом і/або <b>атлас</b> полум'я. <kbd>Пробіл</kbd> — запуск.</div>
     </header>
 
     <details open>
         <summary>Текстура полум'я</summary>
         <div class="sec">
-            <div class="hint">Гра очікує атлас <b>768×400</b>: 6×5 = 30 кадрів по <b>128×80</b>. Полум'я дивиться <b>вправо</b>, кінчик — на помаранчевій лінії (x=92). Для хвоста беруться лише перші 96 px кадру (заштриховано), з 64 px вони плавно зникають.</div>
+            <div class="hint" id="atlasHint"></div>
             <div class="row check"><label>Джерело</label>
                 <div><span class="tag" id="srcTag">вбудований fire.png</span></div></div>
             <div class="btns">
-                <label class="btn" title="Кадри: PNG/WebP, впорядковуються за назвою">🎞 Сіквенція кадрів<input type="file" id="fileSeq" multiple accept="image/*"></label>
-                <label class="btn" title="Вибрати папку з кадрами">📁 Папка<input type="file" id="fileSeqDir" webkitdirectory multiple></label>
-                <label class="btn" title="Готовий атлас 768×400">🖼 Готовий атлас<input type="file" id="fileAtlas" accept="image/*"></label>
+                <label class="btn" title="Готовий атлас: кадри зліва направо, рядок за рядком. Сітку задайте нижче">🖼 Відкрити атлас<input type="file" id="fileAtlas" accept="image/*"></label>
                 <button id="btnAtlasDefault" title="Повернути вбудований fire.png">↺</button>
             </div>
-            <div class="files" id="seqFiles" hidden></div>
-            <div id="seqControls" hidden>
-                <div class="row check"><label>Розподіл кадрів</label>
-                    <select id="seqMapping">
-                        <option value="stretch">розтягнути на 30 кадрів</option>
-                        <option value="loop">зациклити</option>
-                    </select></div>
-                <div class="row check"><label>Вписування</label>
-                    <select id="seqFit">
-                        <option value="contain">вписати (contain)</option>
-                        <option value="cover">заповнити (cover)</option>
-                        <option value="stretch">розтягнути</option>
-                        <option value="none">як є (1:1)</option>
-                    </select></div>
-                <div id="seqNums"></div>
-                <div class="row check"><label>Відзеркалити</label>
-                    <div><label><input type="checkbox" id="seqFlipX"> по X</label> &nbsp; <label><input type="checkbox" id="seqFlipY"> по Y</label></div></div>
-            </div>
+            <div id="atlasGrid" title="Пишеться в default-config.json → atlas. Гра нарізає атлас за цими значеннями"></div>
             <canvas id="atlasView" width="768" height="400"></canvas>
             <div class="row check"><label>Напрямні</label>
-                <div><label><input type="checkbox" id="atlasGuides" checked> сітка, x=92, зона хвоста</label></div></div>
+                <div><label><input type="checkbox" id="atlasGuides" checked> сітка, кінчик, зона хвоста</label></div></div>
         </div>
     </details>
 
@@ -135,6 +135,11 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-wi
     <details>
         <summary>Удар</summary>
         <div class="sec" id="secImpact"></div>
+    </details>
+
+    <details>
+        <summary>Кольори</summary>
+        <div class="sec" id="secColors"></div>
     </details>
 
     <details>
@@ -184,7 +189,14 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-wi
     <div id="stageWrap"><div id="stageHost"></div></div>
     <div id="status"><span class="msg" id="msg">Тягніть точки A (старт) і B (ціль) прямо на сцені.</span><span id="info"></span></div>
 </section>
-<div id="drop">Відпустіть файли: .json — конфіг, зображення — кадри сіквенції</div>
+<div id="cp">
+    <div class="cp-title" id="cpTitle"></div>
+    <div class="cp-sv" id="cpSv"><div class="cp-knob" id="cpSvKnob"></div></div>
+    <div class="cp-hue" id="cpHue"><div class="cp-knob" id="cpHueKnob"></div></div>
+    <div class="cp-presets" id="cpPresets"></div>
+    <div class="cp-foot"><div class="cp-prev" id="cpPrev"></div><input type="text" id="cpHex" maxlength="7" spellcheck="false"><button id="cpClose">OK</button></div>
+</div>
+<div id="drop">Відпустіть файли: .json — конфіг, зображення — атлас полум'я</div>
 
 <script>/*__PIXI__*/</script>
 <script>/*__ENGINE__*/</script>
@@ -193,9 +205,18 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-wi
 const DEFAULT_CONFIG = /*__DEFAULT_CONFIG__*/null;
 const DEFAULT_ATLAS_URL = "/*__DEFAULT_ATLAS__*/";
 const STORAGE_KEY = "particleFlightEditor.v1";
-const NESTED = ["modes", "sparks", "impact", "reflection", "events"];
-const LEGACY_KEYS = ["from", "to", "target", "targets", "atlas"];
-const ATLAS_W = 768, ATLAS_H = 400, CELL_W = 128, CELL_H = 80, COLS = 6, FRAMES = 30;
+const NESTED = ["atlas", "colors", "modes", "sparks", "impact", "reflection", "events"];
+const LEGACY_KEYS = ["from", "to", "target", "targets"];
+// Атлас береться як є і ділиться на cols x rows; count — скільки комірок з початку бере гра.
+const MAX_GRID = 64;
+// Пропорції кадру, які рушій бере за замовчуванням (flight.js → resolveLayout)
+const TIP = 92 / 128, TAIL = 96 / 128, FADE_FROM = 64 / 128;
+
+function atlasLayout() {
+    const a = state.config.atlas || {};
+    const cols = a.cols ?? 6, rows = a.rows ?? 5;
+    return { cols, rows, count: a.count ?? cols * rows };
+}
 
 const $ = (id) => document.getElementById(id);
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -217,7 +238,6 @@ const DEFAULT_STATE = {
     panel: { w: 300, h: 90 },
     autoRepeat: true, repeatPause: 400, liveReplay: true, timeScale: 1,
     showMarkers: true, showPath: true, atlasGuides: true,
-    seq: { mapping: "stretch", fit: "contain", scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false },
 };
 
 let state = loadState();
@@ -228,7 +248,7 @@ function loadState() {
             const s = { ...clone(DEFAULT_STATE), ...saved };
             s.config = mergeConfig(DEFAULT_CONFIG, saved.config || {});
             s.stage = { ...DEFAULT_STATE.stage, ...saved.stage };
-            s.seq = { ...DEFAULT_STATE.seq, ...saved.seq };
+            delete s.seq; // від старих версій зі сіквенцією кадрів
             s.panel = { ...DEFAULT_STATE.panel, ...saved.panel };
             return s;
         }
@@ -478,9 +498,7 @@ function onConfigChanged() {
 
 // ---------------------------------------------------------------- атлас
 const atlasCanvas = document.createElement("canvas");
-atlasCanvas.width = ATLAS_W;
-atlasCanvas.height = ATLAS_H;
-let atlasSource = { kind: "default", image: null, frames: [], names: [] };
+let atlasSource = { kind: "default", image: null, names: [] };
 
 function loadImage(src) {
     return new Promise((resolve, reject) => {
@@ -495,57 +513,94 @@ function fileToImage(file) {
     return loadImage(url).finally(() => setTimeout(() => URL.revokeObjectURL(url), 1000));
 }
 
+// Розмір комірки: атлас ділиться на cols x rows.
+function cellSize() {
+    const { cols, rows } = atlasLayout();
+    return { w: atlasCanvas.width / cols, h: atlasCanvas.height / rows };
+}
+
+// Атлас беремо 1:1, без розтягування; сітку задає cols x rows.
 function drawAtlas() {
     const ctx = atlasCanvas.getContext("2d");
-    ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
-    if (atlasSource.kind !== "sequence") {
-        ctx.drawImage(atlasSource.image, 0, 0, ATLAS_W, ATLAS_H);
-        return;
-    }
-    const s = state.seq, frames = atlasSource.frames, n = frames.length;
-    for (let i = 0; i < FRAMES; i++) {
-        const img = frames[s.mapping === "loop" ? i % n : Math.min(n - 1, Math.floor((i * n) / FRAMES))];
-        const cx = (i % COLS) * CELL_W, cy = Math.floor(i / COLS) * CELL_H;
-        const iw = img.width, ih = img.height;
-        let fx = 1, fy = 1;
-        if (s.fit === "contain") fx = fy = Math.min(CELL_W / iw, CELL_H / ih);
-        else if (s.fit === "cover") fx = fy = Math.max(CELL_W / iw, CELL_H / ih);
-        else if (s.fit === "stretch") { fx = CELL_W / iw; fy = CELL_H / ih; }
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(cx, cy, CELL_W, CELL_H);
-        ctx.clip();
-        ctx.translate(cx + CELL_W / 2 + s.offsetX, cy + CELL_H / 2 + s.offsetY);
-        ctx.rotate((s.rotation * Math.PI) / 180);
-        ctx.scale((s.flipX ? -1 : 1) * s.scale, (s.flipY ? -1 : 1) * s.scale);
-        ctx.drawImage(img, (-iw * fx) / 2, (-ih * fy) / 2, iw * fx, ih * fy);
-        ctx.restore();
-    }
+    atlasCanvas.width = atlasSource.image.naturalWidth || atlasSource.image.width;
+    atlasCanvas.height = atlasSource.image.naturalHeight || atlasSource.image.height;
+    ctx.drawImage(atlasSource.image, 0, 0);
 }
 
 function drawAtlasView() {
     const view = $("atlasView"), ctx = view.getContext("2d");
-    ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
+    view.width = atlasCanvas.width;
+    view.height = atlasCanvas.height;
     ctx.drawImage(atlasCanvas, 0, 0);
     if (!state.atlasGuides) return;
+    const { cols, rows, count } = atlasLayout(), { w, h } = cellSize();
+    // підписи й лінії масштабуємо, щоб у панелі вони виглядали однаково для будь-якого розміру атласа
+    const px = view.width / (view.clientWidth || view.width);
     ctx.save();
-    for (let i = 0; i < FRAMES; i++) {
-        const cx = (i % COLS) * CELL_W, cy = Math.floor(i / COLS) * CELL_H;
+    ctx.lineWidth = px;
+    for (let i = 0; i < cols * rows; i++) {
+        const cx = (i % cols) * w, cy = Math.floor(i / cols) * h;
+        if (i >= count) {
+            // комірки поза count гра не використовує
+            ctx.fillStyle = "rgba(0,0,0,.55)";
+            ctx.fillRect(cx, cy, w, h);
+            ctx.strokeStyle = "rgba(255,255,255,.12)";
+            ctx.strokeRect(cx, cy, w, h);
+            continue;
+        }
         ctx.fillStyle = "rgba(74,163,255,.10)";
-        ctx.fillRect(cx + 96, cy, CELL_W - 96, CELL_H); // поза зоною хвоста
+        ctx.fillRect(cx + w * TAIL, cy, w * (1 - TAIL), h); // поза зоною хвоста
         ctx.fillStyle = "rgba(74,163,255,.05)";
-        ctx.fillRect(cx + 64, cy, 32, CELL_H); // зона згасання хвоста
+        ctx.fillRect(cx + w * FADE_FROM, cy, w * (TAIL - FADE_FROM), h); // зона згасання хвоста
         ctx.strokeStyle = "rgba(255,122,47,.9)";
-        ctx.beginPath(); ctx.moveTo(cx + 92.5, cy); ctx.lineTo(cx + 92.5, cy + CELL_H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + w * TIP, cy); ctx.lineTo(cx + w * TIP, cy + h); ctx.stroke();
         ctx.strokeStyle = "rgba(255,255,255,.18)";
-        ctx.beginPath(); ctx.moveTo(cx, cy + 40.5); ctx.lineTo(cx + CELL_W, cy + 40.5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy + h / 2); ctx.lineTo(cx + w, cy + h / 2); ctx.stroke();
         ctx.strokeStyle = "rgba(255,255,255,.28)";
-        ctx.strokeRect(cx + 0.5, cy + 0.5, CELL_W - 1, CELL_H - 1);
+        ctx.strokeRect(cx, cy, w, h);
         ctx.fillStyle = "rgba(255,255,255,.45)";
-        ctx.font = "10px system-ui";
-        ctx.fillText(String(i + 1), cx + 3, cy + 11);
+        ctx.font = `${Math.round(10 * px)}px system-ui`;
+        ctx.fillText(String(i + 1), cx + 3 * px, cy + 11 * px);
     }
     ctx.restore();
+    updateAtlasHint();
+}
+
+function updateAtlasHint() {
+    const { cols, rows, count } = atlasLayout(), { w, h } = cellSize();
+    const f = (v) => +v.toFixed(2);
+    $("atlasHint").innerHTML =
+        `Атлас <b>${atlasCanvas.width}×${atlasCanvas.height}</b>: ${cols}×${rows}, кадрів <b>${count}</b> по <b>${f(w)}×${f(h)}</b>. ` +
+        `Полум'я дивиться <b>вправо</b>, кінчик — на помаранчевій лінії (x=${f(w * TIP)}). ` +
+        `Для хвоста беруться лише перші ${f(w * TAIL)} px кадру (заштриховано), з ${f(w * FADE_FROM)} px вони плавно зникають.` +
+        (Number.isInteger(w) && Number.isInteger(h) ? "" : ` <span style="color:var(--err,#ff6b6b)">Розмір атласа не ділиться на сітку націло.</span>`);
+}
+
+// Кількість кадрів і сітка. Пишуться в config.atlas і йдуть в експорт default-config.json.
+function setAtlasLayout(patch) {
+    const cur = atlasLayout();
+    const int = (v, max) => clamp(Math.round(v) || 1, 1, max);
+    const next = { cols: int(patch.cols ?? cur.cols, MAX_GRID), rows: int(patch.rows ?? cur.rows, MAX_GRID) };
+    // сітка — властивість картинки. Якщо були задіяні всі комірки, лишаємо так і після зміни сітки
+    const allCells = !("count" in patch) && cur.count === cur.cols * cur.rows;
+    next.count = allCells ? next.cols * next.rows : int(patch.count ?? cur.count, next.cols * next.rows);
+    state.config.atlas = { ...state.config.atlas, ...next };
+    renderAtlasGrid();
+    saveState();
+    rebuildAtlas(true);
+}
+
+let atlasGridRefresh = [];
+function renderAtlasGrid() {
+    if (atlasGridRefresh.length) return atlasGridRefresh.forEach((r) => r());
+    const box = $("atlasGrid");
+    box.innerHTML = "";
+    const fields = [
+        { key: "count", label: "Кількість кадрів", min: 1, max: 120, step: 1, tip: "Скільки кадрів анімації бере гра — з першої комірки, зліва направо, рядок за рядком. Не більше, ніж кадрів у рядку × рядків" },
+        { key: "cols", label: "Кадрів у рядку", min: 1, max: 16, step: 1, tip: "Скільки кадрів по горизонталі на картинці атласа" },
+        { key: "rows", label: "Рядків", min: 1, max: 16, step: 1, tip: "Скільки рядків кадрів на картинці атласа" },
+    ];
+    for (const f of fields) atlasGridRefresh.push(numberRow(box, f, () => atlasLayout()[f.key], (v) => setAtlasLayout({ [f.key]: v })));
 }
 
 let atlasTimer = 0;
@@ -556,8 +611,8 @@ function rebuildAtlas(immediate) {
         drawAtlasView();
         // свіже полотно на кожну збірку: так PIXI гарантовано не підхопить старий кеш
         const copy = document.createElement("canvas");
-        copy.width = ATLAS_W;
-        copy.height = ATLAS_H;
+        copy.width = atlasCanvas.width;
+        copy.height = atlasCanvas.height;
         copy.getContext("2d").drawImage(atlasCanvas, 0, 0);
         const old = atlasTexture;
         atlasTexture = new PIXI.Texture({ source: new PIXI.CanvasSource({ resource: copy }) });
@@ -572,36 +627,21 @@ function setSourceTag() {
     const tag = $("srcTag");
     tag.className = "tag on";
     if (atlasSource.kind === "default") { tag.textContent = "вбудований fire.png"; tag.className = "tag"; }
-    else if (atlasSource.kind === "atlas") tag.textContent = `атлас: ${atlasSource.names[0]}`;
-    else tag.textContent = `сіквенція: ${atlasSource.frames.length} кадр(ів)`;
-    $("seqControls").hidden = atlasSource.kind !== "sequence";
-    const list = $("seqFiles");
-    list.hidden = atlasSource.kind !== "sequence";
-    list.textContent = atlasSource.kind === "sequence" ? atlasSource.names.join(", ") : "";
-}
-
-async function useSequence(files) {
-    files = files.filter((f) => f.type.startsWith("image/")).sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-    if (!files.length) return;
-    const frames = await Promise.all(files.map(fileToImage));
-    atlasSource = { kind: "sequence", frames, names: files.map((f) => f.name) };
-    setSourceTag();
-    rebuildAtlas(true);
-    const n = frames.length;
-    message(n === FRAMES ? `Сіквенція: ${n} кадрів` : `Сіквенція: ${n} кадр(ів) → ${state.seq.mapping === "loop" ? "зациклено" : "розподілено"} на ${FRAMES}`, "ok");
+    else tag.textContent = `атлас: ${atlasSource.names[0]}`;
 }
 
 async function useAtlasImage(file) {
     const img = await fileToImage(file);
-    atlasSource = { kind: "atlas", image: img, frames: [], names: [file.name] };
+    atlasSource = { kind: "atlas", image: img, names: [file.name] };
     setSourceTag();
     rebuildAtlas(true);
-    if (img.width !== ATLAS_W || img.height !== ATLAS_H) message(`Атлас ${img.width}×${img.height} розтягнуто до ${ATLAS_W}×${ATLAS_H}`, "err");
-    else message("Атлас завантажено", "ok");
+    const { w, h } = cellSize(), { cols, rows } = atlasLayout();
+    if (!Number.isInteger(w) || !Number.isInteger(h)) message(`Атлас ${img.width}×${img.height} не ділиться на сітку ${cols}×${rows} — задайте кадри в рядку й рядки`, "err");
+    else message(`Атлас ${img.width}×${img.height}: ${cols}×${rows}, кадр ${w}×${h}. Перевірте кількість кадрів і сітку`, "ok");
 }
 
 async function useDefaultAtlas() {
-    atlasSource = { kind: "default", image: await loadImage(DEFAULT_ATLAS_URL), frames: [], names: ["fire.png"] };
+    atlasSource = { kind: "default", image: await loadImage(DEFAULT_ATLAS_URL), names: ["fire.png"] };
     setSourceTag();
     rebuildAtlas(true);
 }
@@ -621,12 +661,15 @@ function importConfigText(text, name = "JSON") {
         if (Number.isFinite(legacyTarget.width)) state.panel = { w: legacyTarget.width, h: legacyTarget.height };
     }
     for (const k of LEGACY_KEYS) delete parsed[k];
+    // у старих config.json atlas був шляхом до картинки, а не розміткою
+    if (parsed.atlas != null && (typeof parsed.atlas !== "object" || Array.isArray(parsed.atlas))) delete parsed.atlas;
     state.config = mergeConfig(DEFAULT_CONFIG, parsed);
     if (!state.config.modes[state.config.mode]) state.config.mode = Object.keys(state.config.modes)[0];
     renderControls();
+    renderAtlasGrid();
     syncPointInputs();
     onConfigChanged();
-    rebuildEngine();
+    rebuildAtlas(true);
     message(`Конфіг ${name} завантажено` + (notes.length ? ` (${notes.join(", ")})` : ""), "ok");
 }
 
@@ -646,8 +689,9 @@ async function handleFiles(fileList) {
     const jsons = files.filter((f) => f.name.toLowerCase().endsWith(".json"));
     const images = files.filter((f) => f.type.startsWith("image/"));
     for (const f of jsons) importConfigText(await f.text(), f.name);
-    if (images.length) await useSequence(images);
-    if (!jsons.length && !images.length) message("Не знайдено ні .json, ні зображень", "err");
+    if (images.length) await useAtlasImage(images[0]);
+    if (images.length > 1) message(`Узято лише перше зображення як атлас: ${images[0].name}`, "err");
+    if (!jsons.length && !images.length) message("Не знайдено ні .json, ні зображення", "err");
 }
 
 // ---------------------------------------------------------------- UI конфігу
@@ -690,12 +734,6 @@ const REFLECTION_FIELDS = [
     { key: "offsetX", label: "Зсув X", min: -100, max: 100, step: 1 },
     { key: "offsetY", label: "Зсув Y", min: -100, max: 100, step: 1 },
     { key: "radius", label: "Радіус кутів", min: 0, max: 60, step: 1 },
-];
-const SEQ_FIELDS = [
-    { key: "scale", label: "Масштаб кадру", min: 0.1, max: 4, step: 0.01 },
-    { key: "offsetX", label: "Зсув X", min: -128, max: 128, step: 1 },
-    { key: "offsetY", label: "Зсув Y", min: -80, max: 80, step: 1 },
-    { key: "rotation", label: "Поворот, °", min: -180, max: 180, step: 1 },
 ];
 
 // Рядок «повзунок + число». get/set читають і пишуть значення у стан.
@@ -834,19 +872,190 @@ function renderControls() {
     groupRows(clearSection("secSparks"), SPARK_FIELDS, () => state.config.sparks, onConfigChanged);
     groupRows(clearSection("secImpact"), IMPACT_FIELDS, () => state.config.impact, onConfigChanged);
     groupRows(clearSection("secReflection", true), REFLECTION_FIELDS, () => state.config.reflection, onConfigChanged);
+    renderColors();
+}
+
+// ---------------------------------------------------------------- кольори (config.colors)
+// Один колір на елемент; світліші й темніші відтінки рушій виводить з нього сам.
+const COLOR_GROUPS = [
+    { key: "tail", label: "Хвіст", tip: "Стрічка хвоста" },
+    { key: "glow", label: "Сяйво", tip: "Сяйво навколо голови в польоті та спалах удару" },
+    { key: "sparks", label: "Іскри", tip: "Іскри в польоті й уламки при ударі" },
+    { key: "impactFlame", label: "Язики удару", tip: "Спалах у точці удару" },
+    { key: "impactBurst", label: "Вибух удару", tip: "Клуби, що розлітаються від точки удару" },
+];
+const themeOf = (c) => Object.fromEntries(COLOR_GROUPS.map((g) => [g.key, c]));
+// Готові теми: усі кольори розділу одним кліком
+const COLOR_THEMES = {
+    "🔥 Вогонь": null, // стандартні з default-config.json
+    "💧 Синій": themeOf("#0080ff"),
+    "🍀 Зелений": themeOf("#40ff00"),
+    "🔮 Фіолетовий": themeOf("#c000ff"),
+};
+// Старі конфіги зберігали по три кольори на елемент: беремо колір між холодним і теплим (для стандартних — #ff8000)
+function normalizeColors(colors) {
+    const out = { ...(DEFAULT_CONFIG.colors || {}) };
+    for (const g of COLOR_GROUPS) {
+        const v = colors?.[g.key];
+        if (typeof v === "string") out[g.key] = v;
+        else if (Array.isArray(v) && v.length === 3) {
+            if (g.key === "impactFlame") out[g.key] = v[0];
+            else {
+                const a = hexToRgb(v[0]), b = hexToRgb(v[1]);
+                out[g.key] = rgbToHex(...a.map((x, i) => (x + b[i]) / 2));
+            }
+        }
+    }
+    return out; // sparkFresh / sparkCooling тепер виводяться з кольору іскор
+}
+
+// ---------------------------------------------------------------- палітра кольорів (спливаюча)
+const CP_PRESETS = [
+    "#ffffff", "#fff1ae", "#ffe3a0", "#ffff00", "#ffbd37", "#ff873c", "#ff6723", "#ff0000", "#b01000",
+    "#ffd6ff", "#ff40ff", "#e437ff", "#a03cff", "#8000ff", "#aef1ff", "#00ffff", "#37bdff", "#0000ff",
+    "#eaffae", "#b0ff40", "#00ff00", "#00a040", "#ffe0c0", "#c0c0c0", "#808080", "#404040", "#000000",
+];
+const hexToRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgbToHex = (r, g, b) => "#" + [r, g, b].map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0")).join("");
+function rgbToHsv([r, g, b]) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    let h = 0;
+    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, max ? d / max : 0, max];
+}
+function hsvToHex(h, s, v) {
+    const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return rgbToHex(f(5) * 255, f(3) * 255, f(1) * 255);
+}
+const picker = (() => {
+    const pop = $("cp"), sv = $("cpSv"), hue = $("cpHue"), hex = $("cpHex");
+    let hsv = [0, 1, 1], onPick = null, anchor = null;
+    for (const c of CP_PRESETS) {
+        const b = Object.assign(document.createElement("button"), { title: c });
+        b.style.background = c;
+        b.addEventListener("click", () => setColor(c, true));
+        $("cpPresets").append(b);
+    }
+    function render() {
+        const [h, s, v] = hsv, color = hsvToHex(h, s, v);
+        sv.style.backgroundColor = hsvToHex(h, 1, 1);
+        Object.assign($("cpSvKnob").style, { left: s * 100 + "%", top: (1 - v) * 100 + "%" });
+        $("cpHueKnob").style.left = (h / 360) * 100 + "%";
+        $("cpPrev").style.background = color;
+        if (document.activeElement !== hex) hex.value = color;
+        return color;
+    }
+    function setColor(color, emit) {
+        hsv = rgbToHsv(hexToRgb(color));
+        render();
+        if (emit) onPick?.(color);
+    }
+    function drag(el, apply) {
+        el.addEventListener("pointerdown", (e) => {
+            el.setPointerCapture(e.pointerId);
+            const move = (ev) => {
+                const r = el.getBoundingClientRect();
+                apply(clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1));
+                onPick?.(render());
+            };
+            move(e);
+            el.onpointermove = move;
+            el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; };
+        });
+    }
+    drag(sv, (x, y) => { hsv[1] = x; hsv[2] = 1 - y; });
+    drag(hue, (x) => { hsv[0] = Math.min(359.9, x * 360); });
+    hex.addEventListener("input", () => {
+        const v = hex.value.trim().replace(/^#?/, "#");
+        if (/^#[0-9a-f]{6}$/i.test(v)) setColor(v.toLowerCase(), true);
+    });
+    function close() {
+        pop.classList.remove("open");
+        anchor?.classList.remove("active");
+        anchor = onPick = null;
+    }
+    $("cpClose").addEventListener("click", close);
+    document.addEventListener("pointerdown", (e) => { if (anchor && !pop.contains(e.target) && e.target !== anchor) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && anchor) close(); });
+    return {
+        open(el, title, color, pick) {
+            if (anchor === el) return close();
+            anchor?.classList.remove("active");
+            anchor = el;
+            el.classList.add("active");
+            onPick = pick;
+            $("cpTitle").textContent = title;
+            setColor(color, false);
+            pop.classList.add("open");
+            const r = el.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+            pop.style.left = clamp(r.left, 8, innerWidth - pr.width - 8) + "px";
+            pop.style.top = (r.bottom + pr.height + 8 > innerHeight ? Math.max(8, r.top - pr.height - 6) : r.bottom + 6) + "px";
+        },
+        close,
+    };
+})();
+
+// Кнопка-зразок кольору: клік відкриває палітру
+function colorSwatch(title, get, set) {
+    const b = Object.assign(document.createElement("button"), { className: "swatch", title });
+    const paintSwatch = () => (b.style.background = get());
+    paintSwatch();
+    b.addEventListener("click", () => picker.open(b, title, get(), (c) => { set(c); paintSwatch(); }));
+    return b;
+}
+
+let colorsTimer = 0;
+function onColorsChanged() {
+    saveState();
+    // кольори впікаються в текстури, тож рушій треба перебудувати
+    clearTimeout(colorsTimer);
+    colorsTimer = setTimeout(() => {
+        rebuildEngine();
+        try { FlightEngine.validate?.(state.config); } catch (e) { message("Помилка конфігу: " + e.message, "err"); }
+        scheduleLive();
+    }, 120);
+}
+function renderColors() {
+    picker.close();
+    const box = clearSection("secColors");
+    box.insertAdjacentHTML("beforeend", '<div class="hint">Клікніть на колір, щоб вибрати його з палітри. Світліші й темніші відтінки рушій виводить сам. Голову полум\'я й язики вздовж хвоста фарбує сам атлас.</div>');
+    state.config.colors = normalizeColors(state.config.colors);
+    const colors = () => state.config.colors;
+    // готові теми
+    const themes = document.createElement("div");
+    themes.className = "btns";
+    for (const [name, theme] of Object.entries(COLOR_THEMES)) {
+        const b = Object.assign(document.createElement("button"), { textContent: name });
+        b.addEventListener("click", () => {
+            state.config.colors = normalizeColors(theme || DEFAULT_CONFIG.colors);
+            renderColors();
+            onColorsChanged();
+            message(`Кольори: ${name}`, "ok");
+        });
+        themes.append(b);
+    }
+    box.append(themes);
+    for (const g of COLOR_GROUPS) {
+        const row = document.createElement("div");
+        row.className = "row check";
+        if (g.tip) row.title = g.tip;
+        const label = document.createElement("label");
+        label.textContent = g.label;
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;gap:8px;align-items:center";
+        const code = document.createElement("span");
+        code.className = "hint";
+        code.style.cssText = "margin:0;font-family:ui-monospace,monospace";
+        const get = () => colors()[g.key] || "#ffffff";
+        code.textContent = get();
+        wrap.append(colorSwatch(g.label, get, (v) => { colors()[g.key] = v; code.textContent = v; onColorsChanged(); }), code);
+        row.append(label, wrap);
+        box.append(row);
+    }
 }
 function renderModeSelectLabels(sel) {
     for (const opt of sel.options) opt.textContent = `${opt.value} (×${state.config.modes[opt.value].speed})`;
-}
-
-function renderSeqControls() {
-    const box = $("seqNums");
-    box.innerHTML = "";
-    groupRows(box, SEQ_FIELDS, () => state.seq, () => { saveState(); rebuildAtlas(); });
-    $("seqMapping").value = state.seq.mapping;
-    $("seqFit").value = state.seq.fit;
-    $("seqFlipX").checked = state.seq.flipX;
-    $("seqFlipY").checked = state.seq.flipY;
 }
 
 // ---------------------------------------------------------------- прості контролі сцени/тулбару
@@ -904,7 +1113,7 @@ function initStaticControls() {
         if (!confirm("Скинути параметри, точки та налаштування сцени до стандартних?")) return;
         state = clone(DEFAULT_STATE);
         saveState();
-        renderControls(); renderSeqControls(); initToolbarValues(); refreshers.forEach((r) => r());
+        renderControls(); renderAtlasGrid(); initToolbarValues(); refreshers.forEach((r) => r());
         $("stageW").value = state.stage.w; $("stageH").value = state.stage.h;
         $("bgColor").value = state.stage.bgColor; $("bgTransparent").checked = false; $("bgFit").value = state.stage.bgFit;
         syncPointInputs(); applyStage(); rebuildAtlas(true);
@@ -922,14 +1131,8 @@ function initStaticControls() {
     $("btnPlay").addEventListener("click", () => { stopAll(); play(); });
 
     // атлас
-    $("fileSeq").addEventListener("change", (e) => { useSequence([...e.target.files]); e.target.value = ""; });
-    $("fileSeqDir").addEventListener("change", (e) => { useSequence([...e.target.files]); e.target.value = ""; });
     $("fileAtlas").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) useAtlasImage(f); });
     $("btnAtlasDefault").addEventListener("click", () => useDefaultAtlas().then(() => message("Повернуто вбудований fire.png", "ok")));
-    $("seqMapping").addEventListener("change", () => { state.seq.mapping = $("seqMapping").value; saveState(); rebuildAtlas(); });
-    $("seqFit").addEventListener("change", () => { state.seq.fit = $("seqFit").value; saveState(); rebuildAtlas(); });
-    $("seqFlipX").addEventListener("change", () => { state.seq.flipX = $("seqFlipX").checked; saveState(); rebuildAtlas(); });
-    $("seqFlipY").addEventListener("change", () => { state.seq.flipY = $("seqFlipY").checked; saveState(); rebuildAtlas(); });
     $("atlasGuides").checked = state.atlasGuides;
     $("atlasGuides").addEventListener("change", () => { state.atlasGuides = $("atlasGuides").checked; drawAtlasView(); saveState(); });
 
@@ -982,7 +1185,7 @@ function initToolbarValues() {
         await initPixi();
         initStaticControls();
         renderControls();
-        renderSeqControls();
+        renderAtlasGrid();
         applyStage();
         await useDefaultAtlas();
         play();

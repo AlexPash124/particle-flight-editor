@@ -11,6 +11,25 @@
     --ok: #3fb950; --err: #f85149; --a: #3fb950; --b: #ff5a4f; --c: #4aa3ff;
 }
 * { box-sizing: border-box; }
+/* палітра кольорів */
+.swatch { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; box-shadow: inset 0 0 0 1px #0006; }
+.swatch:hover { border-color: var(--accent2); }
+.swatch.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+#cp { position: fixed; z-index: 50; width: 236px; padding: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px #000a; display: none; user-select: none; }
+#cp.open { display: block; }
+#cp .cp-title { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+#cp .cp-sv { position: relative; height: 150px; border-radius: 4px; cursor: crosshair; touch-action: none;
+    background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); }
+#cp .cp-hue { position: relative; height: 14px; margin-top: 8px; border-radius: 7px; cursor: pointer; touch-action: none;
+    background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+#cp .cp-knob { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #0008; pointer-events: none; }
+#cp .cp-hue .cp-knob { top: 7px; }
+#cp .cp-presets { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 10px; }
+#cp .cp-presets button { height: 20px; padding: 0; border: 1px solid #0006; border-radius: 3px; cursor: pointer; }
+#cp .cp-presets button:hover { outline: 2px solid #fff; outline-offset: 0; }
+#cp .cp-foot { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+#cp .cp-prev { width: 44px; height: 24px; border-radius: 4px; border: 1px solid var(--line); }
+#cp .cp-foot input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; grid-template-columns: 380px 1fr; overflow: hidden; }
 #side { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding-bottom: 40px; }
@@ -71,49 +90,30 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-wi
         <h1>Particle Flight <span>редактор</span></h1>
         <div class="btns">
             <button class="primary" id="btnPlay" title="Пробіл">▶ Запустити</button>
-            <label class="btn" title="Можна вибрати разом config.json і кадри сіквенції">📂 Відкрити файли<input type="file" id="fileAny" multiple accept=".json,image/*"></label>
+            <label class="btn" title="Можна вибрати разом config.json і атлас">📂 Відкрити файли<input type="file" id="fileAny" multiple accept=".json,image/*"></label>
         </div>
         <div class="btns">
             <button id="btnExportConfig">⬇ default-config.json</button>
             <button id="btnExportAtlas">⬇ fire.png</button>
             <button id="btnCopyConfig" title="Скопіювати JSON у буфер">⧉ JSON</button>
         </div>
-        <div class="hint">Перетягніть на сторінку <b>.json</b> з конфігом і/або <b>кадри</b> сіквенції. <kbd>Пробіл</kbd> — запуск.</div>
+        <div class="hint">Перетягніть на сторінку <b>.json</b> з конфігом і/або <b>атлас</b> полум'я. <kbd>Пробіл</kbd> — запуск.</div>
     </header>
 
     <details open>
         <summary>Текстура полум'я</summary>
         <div class="sec">
-            <div class="hint">Гра очікує атлас <b>768×400</b>: 6×5 = 30 кадрів по <b>128×80</b>. Полум'я дивиться <b>вправо</b>, кінчик — на помаранчевій лінії (x=92). Для хвоста беруться лише перші 96 px кадру (заштриховано), з 64 px вони плавно зникають.</div>
+            <div class="hint" id="atlasHint"></div>
             <div class="row check"><label>Джерело</label>
                 <div><span class="tag" id="srcTag">вбудований fire.png</span></div></div>
             <div class="btns">
-                <label class="btn" title="Кадри: PNG/WebP, впорядковуються за назвою">🎞 Сіквенція кадрів<input type="file" id="fileSeq" multiple accept="image/*"></label>
-                <label class="btn" title="Вибрати папку з кадрами">📁 Папка<input type="file" id="fileSeqDir" webkitdirectory multiple></label>
-                <label class="btn" title="Готовий атлас 768×400">🖼 Готовий атлас<input type="file" id="fileAtlas" accept="image/*"></label>
+                <label class="btn" title="Готовий атлас: кадри зліва направо, рядок за рядком. Сітку задайте нижче">🖼 Відкрити атлас<input type="file" id="fileAtlas" accept="image/*"></label>
                 <button id="btnAtlasDefault" title="Повернути вбудований fire.png">↺</button>
             </div>
-            <div class="files" id="seqFiles" hidden></div>
-            <div id="seqControls" hidden>
-                <div class="row check"><label>Розподіл кадрів</label>
-                    <select id="seqMapping">
-                        <option value="stretch">розтягнути на 30 кадрів</option>
-                        <option value="loop">зациклити</option>
-                    </select></div>
-                <div class="row check"><label>Вписування</label>
-                    <select id="seqFit">
-                        <option value="contain">вписати (contain)</option>
-                        <option value="cover">заповнити (cover)</option>
-                        <option value="stretch">розтягнути</option>
-                        <option value="none">як є (1:1)</option>
-                    </select></div>
-                <div id="seqNums"></div>
-                <div class="row check"><label>Відзеркалити</label>
-                    <div><label><input type="checkbox" id="seqFlipX"> по X</label> &nbsp; <label><input type="checkbox" id="seqFlipY"> по Y</label></div></div>
-            </div>
+            <div id="atlasGrid" title="Пишеться в default-config.json → atlas. Гра нарізає атлас за цими значеннями"></div>
             <canvas id="atlasView" width="768" height="400"></canvas>
             <div class="row check"><label>Напрямні</label>
-                <div><label><input type="checkbox" id="atlasGuides" checked> сітка, x=92, зона хвоста</label></div></div>
+                <div><label><input type="checkbox" id="atlasGuides" checked> сітка, кінчик, зона хвоста</label></div></div>
         </div>
     </details>
 
@@ -135,6 +135,11 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-wi
     <details>
         <summary>Удар</summary>
         <div class="sec" id="secImpact"></div>
+    </details>
+
+    <details>
+        <summary>Кольори</summary>
+        <div class="sec" id="secColors"></div>
     </details>
 
     <details>
@@ -184,7 +189,14 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-wi
     <div id="stageWrap"><div id="stageHost"></div></div>
     <div id="status"><span class="msg" id="msg">Тягніть точки A (старт) і B (ціль) прямо на сцені.</span><span id="info"></span></div>
 </section>
-<div id="drop">Відпустіть файли: .json — конфіг, зображення — кадри сіквенції</div>
+<div id="cp">
+    <div class="cp-title" id="cpTitle"></div>
+    <div class="cp-sv" id="cpSv"><div class="cp-knob" id="cpSvKnob"></div></div>
+    <div class="cp-hue" id="cpHue"><div class="cp-knob" id="cpHueKnob"></div></div>
+    <div class="cp-presets" id="cpPresets"></div>
+    <div class="cp-foot"><div class="cp-prev" id="cpPrev"></div><input type="text" id="cpHex" maxlength="7" spellcheck="false"><button id="cpClose">OK</button></div>
+</div>
+<div id="drop">Відпустіть файли: .json — конфіг, зображення — атлас полум'я</div>
 
 <script>var wB=Object.defineProperty;var J1=Object.getOwnPropertySymbols;var EB=Object.prototype.hasOwnProperty,AB=Object.prototype.propertyIsEnumerable;var tS=(d,oe,le)=>oe in d?wB(d,oe,{enumerable:!0,configurable:!0,writable:!0,value:le}):d[oe]=le,eS=(d,oe)=>{for(var le in oe||(oe={}))EB.call(oe,le)&&tS(d,le,oe[le]);if(J1)for(var le of J1(oe))AB.call(oe,le)&&tS(d,le,oe[le]);return d};/*!
  * PixiJS - v8.21.0
@@ -2536,6 +2548,83 @@ const RedHotFlight = (() => {
     const smooth = (x) => ((x = clamp(x, 0, 1)), x * x * (3 - 2 * x));
     const mix = (a, b, t) => a + (b - a) * t;
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    // Кольори (config.colors): по одному кольору на елемент. Генератори складають пікселі з трьох опорних
+    // кольорів [холодний, теплий, гарячий]; їх виводимо з заданого кольору, повторюючи, як стандартні опорні
+    // кольори відносяться до стандартного. Стандартний колір дає рівно ті самі пікселі, що й раніше.
+    const DEFAULT_COLORS = {
+        tail: "#ff8000",
+        glow: "#ff8000",
+        sparks: "#ff8000",
+        impactFlame: "#ff6723",
+        impactBurst: "#ff8000",
+    };
+    // ref — стандартний колір групи, targets — кольори, які він має дати
+    const PALETTE = { ref: "#ff8000", targets: ["#ff0000", "#ffff00", "#ffffff"] }; // холодний, теплий, гарячий
+    const DERIVE = {
+        tail: PALETTE,
+        glow: PALETTE,
+        sparks: PALETTE,
+        impactBurst: PALETTE,
+        impactFlame: { ref: "#ff6723", targets: ["#ff6723", "#ffbd37", "#fff1ae"] }, // зовнішній, середній, внутрішній язик
+        sparkTints: { ref: "#ff8000", targets: ["#ffe3a0", "#ff873c"] }, // свіжі, догорають — з кольору іскор
+    };
+    function parseColor(value, name) {
+        const m = typeof value === "string" && /^#?([0-9a-f]{6})$/i.exec(value.trim());
+        if (!m) throw new TypeError(`ParticleFlight colors.${name}: expected "#rrggbb", got ${JSON.stringify(value)}`);
+        const n = parseInt(m[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function rgbToHsv([r, g, b]) {
+        const max = Math.max(r, g, b),
+            d = max - Math.min(r, g, b);
+        let h = 0;
+        if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return [(h * 60 + 360) % 360, max ? d / max : 0, max / 255];
+    }
+    function hsvToRgb(h, s, v) {
+        h = ((h % 360) + 360) % 360;
+        const f = (n) => {
+            const k = (n + h / 60) % 6;
+            return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))));
+        };
+        return [f(5), f(3), f(1)];
+    }
+    const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    // Виводимо кольори з base так, як targets виходять з ref: той самий зсув відтінку й частка насиченості / яскравості.
+    // Зсув іде в бік світлішого відтінку (для помаранчевого — до жовтого, для синього — до блакитного).
+    function derive(base, { ref, targets }) {
+        const [bh, bs, bv] = rgbToHsv(base),
+            [rh, rs, rv] = rgbToHsv(parseColor(ref)),
+            dir = luminance(hsvToRgb(bh + 30, bs, bv)) >= luminance(hsvToRgb(bh - 30, bs, bv)) ? 1 : -1;
+        return targets.map((t) => {
+            const [th, ts, tv] = rgbToHsv(parseColor(t));
+            const dh = ((th - rh + 540) % 360) - 180; // найкоротший зсув відтінку
+            return hsvToRgb(bh + dir * dh, clamp((bs * ts) / (rs || 1), 0, 1), clamp((bv * tv) / (rv || 1), 0, 1));
+        });
+    }
+    function resolveColors(colors = {}) {
+        const out = {};
+        for (const key of Object.keys(DEFAULT_COLORS)) {
+            const value = colors[key] ?? DEFAULT_COLORS[key];
+            // три кольори масивом — як у старих конфігах — беремо як є
+            if (Array.isArray(value)) {
+                if (value.length !== 3) throw new TypeError(`ParticleFlight colors.${key}: expected one color or 3 colors`);
+                out[key] = value.map((c, i) => parseColor(c, `${key}[${i}]`));
+            } else out[key] = derive(parseColor(value, key), DERIVE[key]);
+        }
+        const tints = Array.isArray(colors.sparks ?? DEFAULT_COLORS.sparks)
+            ? DERIVE.sparkTints.targets.map((c) => parseColor(c))
+            : derive(parseColor(colors.sparks ?? DEFAULT_COLORS.sparks, "sparks"), DERIVE.sparkTints);
+        out.sparkFresh = colors.sparkFresh != null ? parseColor(colors.sparkFresh, "sparkFresh") : tints[0];
+        out.sparkCooling = colors.sparkCooling != null ? parseColor(colors.sparkCooling, "sparkCooling") : tints[1];
+        return out;
+    }
+    const toNumber = ([r, g, b]) => (r << 16) | (g << 8) | b;
+    // r, g, b — частки 0..1 «чистих» каналів; результат пишеться в data[k..k+2]
+    function paint(data, k, stops, r, g, b) {
+        const [c0, c1, c2] = stops;
+        for (let ch = 0; ch < 3; ch++) data[k + ch] = r * c0[ch] + g * (c1[ch] - c0[ch]) + b * (c2[ch] - c1[ch]);
+    }
     // Generate once per texture set, never in the animation loop.
     function makeTexture(w, h, paint) {
         const canvas = document.createElement("canvas");
@@ -2547,7 +2636,7 @@ const RedHotFlight = (() => {
         ctx.putImageData(image, 0, 0);
         return PIXI.Texture.from(canvas);
     }
-    function makeCooling(createTexture) {
+    function makeCooling(createTexture, stops) {
         const w = 256,
             h = 68,
             base = new Uint8ClampedArray(w * h * 4),
@@ -2573,75 +2662,124 @@ const RedHotFlight = (() => {
             createTexture(w, h, (data) => {
                 for (let i = 0; i < lifetime.length; i++) {
                     const heat = frame === 0 ? 1 : 1 - smooth((frame / 35 - lifetime[i] + 0.32) / 0.32);
-                    data[4 * i] = 255;
-                    data[4 * i + 1] = base[4 * i + 1] * (0.44 + 0.56 * heat);
-                    data[4 * i + 2] = base[4 * i + 2] * heat;
+                    paint(data, 4 * i, stops, 1, (base[4 * i + 1] * (0.44 + 0.56 * heat)) / 255, (base[4 * i + 2] * heat) / 255);
                     data[4 * i + 3] = base[4 * i + 3] * heat;
                 }
             })
         );
     }
-    function makeTongues(torch) {
+    // Висота кадру, під яку підібрано масштаби спрайтів: кадр іншої висоти на екрані матиме той самий розмір.
+    const REFERENCE_FRAME_HEIGHT = 80;
+    // Розмітка атласа полум'я. Усе в одиницях текстури (як atlas.frame), відлік від лівого краю кадру.
+    // Поля, яких не передали, рахуються від атласа так, що атлас 768x400 дає попередню розмітку:
+    //   cols 6, rows 5 → кадр 128x80, count 30, tipX 92, tailWidth 96, fadeFrom 64, fadeTo 81, tailAnchor 0.77.
+    function resolveLayout(atlas, layout = {}) {
+        const cols = layout.cols ?? 6,
+            rows = layout.rows ?? 5,
+            width = layout.width ?? atlas.frame.width / cols,
+            height = layout.height ?? atlas.frame.height / rows,
+            result = {
+                cols,
+                rows,
+                width,
+                height,
+                count: layout.count ?? cols * rows,
+                tipX: layout.tipX ?? width * (92 / 128),
+                tailWidth: layout.tailWidth ?? width * (96 / 128),
+                fadeFrom: layout.fadeFrom ?? width * (64 / 128),
+                fadeTo: layout.fadeTo ?? width * (81 / 128),
+                tailAnchor: layout.tailAnchor ?? 0.77,
+            };
+        const fail = (message) => {
+            throw new RangeError("ParticleFlight atlas layout: " + message);
+        };
+        for (const key of Object.keys(result)) if (!Number.isFinite(result[key])) fail(key + " must be a finite number");
+        if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 1 || rows < 1) fail("cols and rows must be positive integers");
+        if (!Number.isInteger(result.count) || result.count < 1 || result.count > cols * rows) fail("count must be an integer from 1 to cols*rows");
+        if (width <= 0 || height <= 0) fail("width and height must be positive");
+        // допуск на округлення, коли розмір кадру не ділиться націло
+        if (cols * width > atlas.frame.width + 0.01 || rows * height > atlas.frame.height + 0.01) {
+            fail(`${cols}x${rows} frames of ${width}x${height} do not fit the ${atlas.frame.width}x${atlas.frame.height} texture`);
+        }
+        if (result.tipX <= 0 || result.tipX > width) fail("tipX must be within the frame width");
+        if (result.tailWidth <= 0 || result.tailWidth > width) fail("tailWidth must be within the frame width");
+        if (result.fadeFrom < 0 || result.fadeTo <= result.fadeFrom || result.fadeTo > result.tailWidth) fail("expected 0 <= fadeFrom < fadeTo <= tailWidth");
+        if (result.tailAnchor < 0 || result.tailAnchor > 1) fail("tailAnchor must be from 0 to 1");
+        return result;
+    }
+    function makeTongues(torch, layout) {
+        const { cols, rows, width, height, count, tailWidth, fadeFrom, fadeTo } = layout;
         const canvas = document.createElement("canvas");
-        canvas.width = 576;
-        canvas.height = 400;
+        canvas.width = Math.ceil(cols * tailWidth);
+        canvas.height = Math.ceil(rows * height);
         const ctx = canvas.getContext("2d");
         // frame задано в одиницях текстури; у пікселі джерела переводимо через resolution
         const res = torch.source.resolution || 1,
             ox = torch.frame.x * res,
             oy = torch.frame.y * res;
-        for (let i = 0; i < 30; i++) {
-            const x = i % 6,
-                y = Math.floor(i / 6) * 80;
-            ctx.drawImage(torch.source.resource, ox + x * 128 * res, oy + y * res, 96 * res, 80 * res, x * 96, y, 96, 80);
+        for (let i = 0; i < count; i++) {
+            const x = i % cols,
+                y = Math.floor(i / cols) * height;
+            ctx.drawImage(torch.source.resource, ox + x * width * res, oy + y * res, tailWidth * res, height * res, x * tailWidth, y, tailWidth, height);
         }
         ctx.globalCompositeOperation = "destination-in";
-        for (let i = 0; i < 6; i++) {
-            const x = i * 96,
-                fade = ctx.createLinearGradient(x + 64, 0, x + 81, 0);
+        for (let i = 0; i < cols; i++) {
+            const x = i * tailWidth,
+                fade = ctx.createLinearGradient(x + fadeFrom, 0, x + fadeTo, 0);
             ctx.save();
             ctx.beginPath();
-            ctx.rect(x, 0, 96, 400);
+            ctx.rect(x, 0, tailWidth, canvas.height);
             ctx.clip();
             for (let j = 0; j <= 17; j++) fade.addColorStop(j / 17, "rgba(255,255,255," + smooth(1 - j / 17) + ")");
             ctx.fillStyle = fade;
-            ctx.fillRect(x, 0, 96, 400);
+            ctx.fillRect(x, 0, tailWidth, canvas.height);
             ctx.restore();
         }
         return PIXI.Texture.from(canvas);
     }
-    function radial(w, h, glow) {
+    function radial(w, h, glow, stops) {
         return makeTexture(w, h, (data) => {
             for (let i = 0; i < w * h; i++) {
                 const x = (i % w) + 0.5 - w / 2,
                     y = Math.floor(i / w) + 0.5 - h / 2;
                 const r = glow ? (x * x + y * y) / 2304 : (x / 14) ** 2 + (y / 4.5) ** 2;
-                data[4 * i] = 255;
-                data[4 * i + 1] = 255 * (glow ? 0.26 + 0.38 * Math.exp(-9 * r) : 0.32 + 0.64 * Math.exp(-2 * r));
-                data[4 * i + 2] = 255 * (glow ? 0.03 : 0.04 + 0.56 * Math.exp(-3 * r));
+                paint(data, 4 * i, stops, 1, glow ? 0.26 + 0.38 * Math.exp(-9 * r) : 0.32 + 0.64 * Math.exp(-2 * r), glow ? 0.03 : 0.04 + 0.56 * Math.exp(-3 * r));
                 data[4 * i + 3] = 255 * (glow ? Math.exp(-4.2 * r) * smooth((1 - Math.sqrt(r)) / 0.3) : Math.exp(-2.5 * r) * smooth((1 - r) / 0.4));
             }
         });
     }
     // Атлас вже завантажений грою; тут лише генеруємо похідні текстури (хвіст, сяйво, іскри, кадри).
     // atlas може бути окремою картинкою або фреймом у спільному спрайтшиті (без rotate).
-    function buildTextures(atlas) {
+    function buildTextures(atlas, atlasLayout, colorConfig) {
         if (!(atlas instanceof PIXI.Texture)) throw new TypeError("ParticleFlight: atlas must be a loaded PIXI.Texture");
-        const textures = { torch: atlas };
-        textures.tongues = makeTongues(atlas);
-        textures.glow = radial(96, 96, true);
-        textures.ember = radial(32, 14, false);
-        textures.cooling = makeCooling((w, h, paint) => makeTexture(w, h, paint));
+        const layout = resolveLayout(atlas, atlasLayout),
+            { cols, width, height, count, tailWidth } = layout;
+        const colors = resolveColors(colorConfig);
+        const textures = { torch: atlas, layout };
+        // готові числа для tint / Graphics; палітри-текстури — в colors
+        textures.colors = {
+            ...colors,
+            sparkFresh: toNumber(colors.sparkFresh),
+            sparkCooling: toNumber(colors.sparkCooling),
+            impactFlame: colors.impactFlame.map(toNumber),
+        };
+        textures.tongues = makeTongues(atlas, layout);
+        textures.glow = radial(96, 96, true, colors.glow);
+        textures.ember = radial(32, 14, false, colors.sparks);
+        textures.cooling = makeCooling((w, h, fill) => makeTexture(w, h, fill), colors.tail);
         textures.ribbon = textures.cooling[0];
         const ox = atlas.frame.x,
             oy = atlas.frame.y;
-        textures.frames = Array.from({ length: 30 }, (_, i) => new PIXI.Texture({ source: atlas.source, frame: new PIXI.Rectangle(ox + (i % 6) * 128, oy + Math.floor(i / 6) * 80, 128, 80) }));
+        textures.frames = Array.from(
+            { length: count },
+            (_, i) => new PIXI.Texture({ source: atlas.source, frame: new PIXI.Rectangle(ox + (i % cols) * width, oy + Math.floor(i / cols) * height, width, height) })
+        );
         textures.tongueFrames = Array.from(
-            { length: 30 },
+            { length: count },
             (_, i) =>
                 new PIXI.Texture({
                     source: textures.tongues.source,
-                    frame: new PIXI.Rectangle((i % 6) * 96, Math.floor(i / 6) * 80, 96, 80),
+                    frame: new PIXI.Rectangle((i % cols) * tailWidth, Math.floor(i / cols) * height, tailWidth, height),
                 })
         );
         return textures;
@@ -2728,14 +2866,18 @@ const RedHotFlight = (() => {
             layer.addChild(s);
             return s;
         }
+        const { layout } = tex,
+            frameCount = tex.frames.length,
+            // кадри іншої висоти приводимо до розміру, під який підібрані коефіцієнти масштабу
+            frameScale = REFERENCE_FRAME_HEIGHT / layout.height;
         const tongues = [0.36, 0.53, 0.71, 0.87].map((fraction, i) => {
             const flame = sprite(tex.tongueFrames[0]);
-            flame.anchor.set(0.77, 0.5);
+            flame.anchor.set(layout.tailAnchor, 0.5);
             return { flame, fraction, phase: i * 1.76, side: i % 2 ? 1 : -1 };
         });
         const glow = sprite(tex.glow, "add"),
             head = sprite(tex.frames[0]);
-        head.anchor.set(92 / 128, 0.5);
+        head.anchor.set(layout.tipX / layout.width, 0.5);
         const embers = [];
         let nextBurst = Math.min(0.035, dur * 0.1),
             time = 0,
@@ -2805,12 +2947,12 @@ const RedHotFlight = (() => {
                 const tangent = Math.atan2(base.y - behind.y, base.x - behind.x);
                 const flicker = 0.5 + 0.5 * Math.sin(time * 16 + phase),
                     width = side * (3 + 4 * progress);
-                flame.texture = tex.tongueFrames[Math.floor(time * flameFps + phase * 4) % 30];
+                flame.texture = tex.tongueFrames[Math.floor(time * flameFps + phase * 4) % frameCount];
                 flame.position.set(base.x - width * Math.sin(tangent), base.y + width * Math.cos(tangent));
                 flame.rotation = tangent - side * (0.26 + 0.27 * flicker);
                 const localHeat = 1 - smooth(release / (0.44 + 0.52 * fraction));
                 const lengthScale = Math.min(1, span / 190) * (0.58 + 0.55 * progress) * (0.65 + 0.35 * localHeat);
-                flame.scale.set(lengthScale * (0.91 + 0.16 * flicker), lengthScale * (0.75 + 0.26 * flicker));
+                flame.scale.set(lengthScale * (0.91 + 0.16 * flicker) * frameScale, lengthScale * (0.75 + 0.26 * flicker) * frameScale);
                 flame.alpha = clamp(flameIntensity * brightness * (0.55 + 0.4 * progress), 0, 1) * smooth(span / 58) * localHeat;
             }
             const past = at(Math.max(0, s - 11)),
@@ -2823,9 +2965,12 @@ const RedHotFlight = (() => {
             const pulse = Math.sin(time * 34) * 0.035 + Math.sin(time * 21) * 0.025,
                 ignite = 0.25 + 0.75 * smooth(time / Math.min(0.09, dur * 0.2));
             const fade = 1 - smooth(release / 0.32);
-            head.texture = tex.frames[Math.floor(time * flameFps) % 30];
+            head.texture = tex.frames[Math.floor(time * flameFps) % frameCount];
             head.position.set(p.x, p.y);
-            head.scale.set((0.72 + clamp(speed / 2900, 0, 0.44) + pulse) * ignite * size * mix(0.45, 1, fade), (0.87 + pulse) * ignite * size * mix(0.55, 1, fade));
+            head.scale.set(
+                (0.72 + clamp(speed / 2900, 0, 0.44) + pulse) * ignite * size * mix(0.45, 1, fade) * frameScale,
+                (0.87 + pulse) * ignite * size * mix(0.55, 1, fade) * frameScale
+            );
             head.alpha = fade * Math.min(1, brightness);
             glow.position.copyFrom(head.position);
             glow.scale.set((1.3 + pulse) * ignite * size);
@@ -2848,7 +2993,7 @@ const RedHotFlight = (() => {
                 b.e.rotation = Math.atan2(b.vy * Math.exp(-2.1 * age) + 192 * age, b.vx * Math.exp(-2.1 * age));
                 b.e.scale.set(b.size * (1 - 0.55 * u), b.size * (1 - 0.48 * u));
                 b.e.alpha = sparks.brightness * (1 - smooth(u)) * (0.77 + 0.23 * Math.sin(age * 36 + b.flick) ** 2);
-                b.e.tint = u > 0.62 ? 0xff873c : 0xffe3a0;
+                b.e.tint = u > 0.62 ? tex.colors.sparkCooling : tex.colors.sparkFresh;
             }
             if (!arrived && time >= dur - 1e-8) {
                 arrived = true;
@@ -2865,7 +3010,7 @@ const RedHotFlight = (() => {
             },
         };
     }
-    return { buildTextures, play };
+    return { buildTextures, play, resolveColors, paint, DEFAULT_COLORS };
 })();
 
 // ---- impact.js
@@ -2874,7 +3019,9 @@ const RedHotImpact = (() => {
   const smooth = t => (t = Math.max(0, Math.min(1,t)), t*t*(3-2*t));
   // Lit folds are shared by all impacts. Their silhouettes and lighting vary with depth.
 
-  function makeFold(phase) {
+  // stops — палітра [холодний, теплий, гарячий] з config.colors.impactBurst (вже розібрані [r,g,b]);
+  // paint — той самий змішувач, що й у flight.js
+  function makeFold(phase, stops, paint) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 96;
     const ctx = canvas.getContext('2d'), pixels = ctx.createImageData(96,96);
@@ -2887,9 +3034,7 @@ const RedHotImpact = (() => {
       const rolling=.5+.5*Math.cos(7*u+3*v+phase+2*Math.sin(4*v-phase));
       const light=smooth(.54*z-.39*u+.27*v+.26*rolling);
       const hot=smooth((light-.44)/.54), i=4*(96*y+x);
-      pixels.data[i]=217+38*light;
-      pixels.data[i+1]=76+101*light+73*hot;
-      pixels.data[i+2]=24+42*light+119*hot*hot;
+      paint(pixels.data, i, stops, (217+38*light)/255, (76+101*light+73*hot)/255, (24+42*light+119*hot*hot)/255);
       pixels.data[i+3]=244*smooth((1-radius)/.24);
     }
     ctx.putImageData(pixels,0,0);
@@ -2952,9 +3097,10 @@ const RedHotImpact = (() => {
         const close=smooth((t-(side<0?.12:.145))/.23);
         const length=(8+(side<0?28:15)*open)*(1-.96*close);
         const width=(5+15*open)*(1-.91*close);
-        tongue(side,length,width,root,0xff6723,heat);
-        tongue(side,length*.79,width*.58,root,0xffbd37,heat);
-        tongue(side,length*.48,width*.32,root,0xfff1ae,heat);
+        const [outer, middle, inner] = textures.colors.impactFlame;
+        tongue(side,length,width,root,outer,heat);
+        tongue(side,length*.79,width*.58,root,middle,heat);
+        tongue(side,length*.48,width*.32,root,inner,heat);
       }
       slit.x=root;slit.scale.set(.30-.23*pull,.34+.72*open-.91*pull);slit.alpha=heat;
       for(const {body,start,x,y,depth} of plume){
@@ -2983,7 +3129,7 @@ const RedHotImpact = (() => {
     }
     update(0);return {update,cancel,get complete(){return done;}};
   }
-  return {play, makeFolds: () => [0,2.1,4.2].map(phase=>makeFold(phase))};
+  return {play, makeFolds: (stops, paint) => [0,2.1,4.2].map(phase=>makeFold(phase, stops, paint))};
 })();
 
 // ---- engine.js
@@ -3102,12 +3248,15 @@ function createReflection(parent, panel, style) {
 }
 
 // Низькорівневий рушій. Для гри використовуйте ParticleFlight з particleFlight.js.
-// config: див. default-config.json. atlas: завантажена грою PIXI.Texture (атлас 768x400).
-function createParticle(config, atlas) {
+// config: див. default-config.json. atlas: завантажена грою PIXI.Texture.
+// Розмітка атласа (див. resolveLayout у flight.js) береться з config.atlas;
+// atlasLayout, якщо передано, перекриває окремі її поля. Без обох — 6x5 кадрів на всю текстуру.
+function createParticle(config, atlas, atlasLayout) {
     // перевіряємо числові параметри конфігу на фіктивному пострілі
     resolveShot(config, { from: { x: 0, y: 0 }, to: { x: 100, y: 0 }, target: null });
-    const textures = RedHotFlight.buildTextures(atlas);
-    textures.folds = RedHotImpact.makeFolds();
+    // кольори впікаються в текстури тут, тож задаються лише в config.colors, не на окремий політ
+    const textures = RedHotFlight.buildTextures(atlas, { ...config.atlas, ...atlasLayout }, config.colors);
+    textures.folds = RedHotImpact.makeFolds(textures.colors.impactBurst, RedHotFlight.paint);
     const active = new Set();
     let disposed = false;
 
@@ -3197,12 +3346,21 @@ return { createParticle, validate };
 })();</script>
 <script>
 "use strict";
-const DEFAULT_CONFIG = {"mode":"fast","modes":{"normal":{"speed":1,"bendFactor":1},"fast":{"speed":1.55,"bendFactor":1},"turbo":{"speed":2.3,"bendFactor":1},"hyper":{"speed":3.5,"bendFactor":0.5}},"durationMs":null,"bend":0.85,"curve":null,"scale":1,"tail":1,"tailFadeMs":null,"brightness":1,"glow":1,"flameFps":24,"flameIntensity":1,"seed":null,"sparks":{"density":1,"speed":1,"scale":1,"lifetime":1,"brightness":1},"impact":{"enabled":true,"durationMs":630,"scale":1,"angleDeg":0,"brightness":1,"burstStrength":1,"glow":1,"sparks":1},"reflection":{"enabled":false,"coverage":0.35,"angleDeg":-16,"brightness":1,"attackMs":55,"fadeMs":255,"offsetX":6,"offsetY":-12,"radius":14},"events":{"onArrive":true,"onComplete":true,"onCancel":true}};
+const DEFAULT_CONFIG = {"atlas":{"cols":6,"rows":5,"count":30},"colors":{"tail":"#ff8000","glow":"#ff8000","sparks":"#ff8000","impactFlame":"#ff6723","impactBurst":"#ff8000"},"mode":"fast","modes":{"normal":{"speed":1,"bendFactor":1},"fast":{"speed":1.55,"bendFactor":1},"turbo":{"speed":2.3,"bendFactor":1},"hyper":{"speed":3.5,"bendFactor":0.5}},"durationMs":null,"bend":0.85,"curve":null,"scale":1,"tail":1,"tailFadeMs":null,"brightness":1,"glow":1,"flameFps":24,"flameIntensity":1,"seed":null,"sparks":{"density":1,"speed":1,"scale":1,"lifetime":1,"brightness":1},"impact":{"enabled":true,"durationMs":630,"scale":1,"angleDeg":0,"brightness":1,"burstStrength":1,"glow":1,"sparks":1},"reflection":{"enabled":false,"coverage":0.35,"angleDeg":-16,"brightness":1,"attackMs":55,"fadeMs":255,"offsetX":6,"offsetY":-12,"radius":14},"events":{"onArrive":true,"onComplete":true,"onCancel":true}};
 const DEFAULT_ATLAS_URL = "data:image/png;base64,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";
 const STORAGE_KEY = "particleFlightEditor.v1";
-const NESTED = ["modes", "sparks", "impact", "reflection", "events"];
-const LEGACY_KEYS = ["from", "to", "target", "targets", "atlas"];
-const ATLAS_W = 768, ATLAS_H = 400, CELL_W = 128, CELL_H = 80, COLS = 6, FRAMES = 30;
+const NESTED = ["atlas", "colors", "modes", "sparks", "impact", "reflection", "events"];
+const LEGACY_KEYS = ["from", "to", "target", "targets"];
+// Атлас береться як є і ділиться на cols x rows; count — скільки комірок з початку бере гра.
+const MAX_GRID = 64;
+// Пропорції кадру, які рушій бере за замовчуванням (flight.js → resolveLayout)
+const TIP = 92 / 128, TAIL = 96 / 128, FADE_FROM = 64 / 128;
+
+function atlasLayout() {
+    const a = state.config.atlas || {};
+    const cols = a.cols ?? 6, rows = a.rows ?? 5;
+    return { cols, rows, count: a.count ?? cols * rows };
+}
 
 const $ = (id) => document.getElementById(id);
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -3224,7 +3382,6 @@ const DEFAULT_STATE = {
     panel: { w: 300, h: 90 },
     autoRepeat: true, repeatPause: 400, liveReplay: true, timeScale: 1,
     showMarkers: true, showPath: true, atlasGuides: true,
-    seq: { mapping: "stretch", fit: "contain", scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false },
 };
 
 let state = loadState();
@@ -3235,7 +3392,7 @@ function loadState() {
             const s = { ...clone(DEFAULT_STATE), ...saved };
             s.config = mergeConfig(DEFAULT_CONFIG, saved.config || {});
             s.stage = { ...DEFAULT_STATE.stage, ...saved.stage };
-            s.seq = { ...DEFAULT_STATE.seq, ...saved.seq };
+            delete s.seq; // від старих версій зі сіквенцією кадрів
             s.panel = { ...DEFAULT_STATE.panel, ...saved.panel };
             return s;
         }
@@ -3485,9 +3642,7 @@ function onConfigChanged() {
 
 // ---------------------------------------------------------------- атлас
 const atlasCanvas = document.createElement("canvas");
-atlasCanvas.width = ATLAS_W;
-atlasCanvas.height = ATLAS_H;
-let atlasSource = { kind: "default", image: null, frames: [], names: [] };
+let atlasSource = { kind: "default", image: null, names: [] };
 
 function loadImage(src) {
     return new Promise((resolve, reject) => {
@@ -3502,57 +3657,94 @@ function fileToImage(file) {
     return loadImage(url).finally(() => setTimeout(() => URL.revokeObjectURL(url), 1000));
 }
 
+// Розмір комірки: атлас ділиться на cols x rows.
+function cellSize() {
+    const { cols, rows } = atlasLayout();
+    return { w: atlasCanvas.width / cols, h: atlasCanvas.height / rows };
+}
+
+// Атлас беремо 1:1, без розтягування; сітку задає cols x rows.
 function drawAtlas() {
     const ctx = atlasCanvas.getContext("2d");
-    ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
-    if (atlasSource.kind !== "sequence") {
-        ctx.drawImage(atlasSource.image, 0, 0, ATLAS_W, ATLAS_H);
-        return;
-    }
-    const s = state.seq, frames = atlasSource.frames, n = frames.length;
-    for (let i = 0; i < FRAMES; i++) {
-        const img = frames[s.mapping === "loop" ? i % n : Math.min(n - 1, Math.floor((i * n) / FRAMES))];
-        const cx = (i % COLS) * CELL_W, cy = Math.floor(i / COLS) * CELL_H;
-        const iw = img.width, ih = img.height;
-        let fx = 1, fy = 1;
-        if (s.fit === "contain") fx = fy = Math.min(CELL_W / iw, CELL_H / ih);
-        else if (s.fit === "cover") fx = fy = Math.max(CELL_W / iw, CELL_H / ih);
-        else if (s.fit === "stretch") { fx = CELL_W / iw; fy = CELL_H / ih; }
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(cx, cy, CELL_W, CELL_H);
-        ctx.clip();
-        ctx.translate(cx + CELL_W / 2 + s.offsetX, cy + CELL_H / 2 + s.offsetY);
-        ctx.rotate((s.rotation * Math.PI) / 180);
-        ctx.scale((s.flipX ? -1 : 1) * s.scale, (s.flipY ? -1 : 1) * s.scale);
-        ctx.drawImage(img, (-iw * fx) / 2, (-ih * fy) / 2, iw * fx, ih * fy);
-        ctx.restore();
-    }
+    atlasCanvas.width = atlasSource.image.naturalWidth || atlasSource.image.width;
+    atlasCanvas.height = atlasSource.image.naturalHeight || atlasSource.image.height;
+    ctx.drawImage(atlasSource.image, 0, 0);
 }
 
 function drawAtlasView() {
     const view = $("atlasView"), ctx = view.getContext("2d");
-    ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
+    view.width = atlasCanvas.width;
+    view.height = atlasCanvas.height;
     ctx.drawImage(atlasCanvas, 0, 0);
     if (!state.atlasGuides) return;
+    const { cols, rows, count } = atlasLayout(), { w, h } = cellSize();
+    // підписи й лінії масштабуємо, щоб у панелі вони виглядали однаково для будь-якого розміру атласа
+    const px = view.width / (view.clientWidth || view.width);
     ctx.save();
-    for (let i = 0; i < FRAMES; i++) {
-        const cx = (i % COLS) * CELL_W, cy = Math.floor(i / COLS) * CELL_H;
+    ctx.lineWidth = px;
+    for (let i = 0; i < cols * rows; i++) {
+        const cx = (i % cols) * w, cy = Math.floor(i / cols) * h;
+        if (i >= count) {
+            // комірки поза count гра не використовує
+            ctx.fillStyle = "rgba(0,0,0,.55)";
+            ctx.fillRect(cx, cy, w, h);
+            ctx.strokeStyle = "rgba(255,255,255,.12)";
+            ctx.strokeRect(cx, cy, w, h);
+            continue;
+        }
         ctx.fillStyle = "rgba(74,163,255,.10)";
-        ctx.fillRect(cx + 96, cy, CELL_W - 96, CELL_H); // поза зоною хвоста
+        ctx.fillRect(cx + w * TAIL, cy, w * (1 - TAIL), h); // поза зоною хвоста
         ctx.fillStyle = "rgba(74,163,255,.05)";
-        ctx.fillRect(cx + 64, cy, 32, CELL_H); // зона згасання хвоста
+        ctx.fillRect(cx + w * FADE_FROM, cy, w * (TAIL - FADE_FROM), h); // зона згасання хвоста
         ctx.strokeStyle = "rgba(255,122,47,.9)";
-        ctx.beginPath(); ctx.moveTo(cx + 92.5, cy); ctx.lineTo(cx + 92.5, cy + CELL_H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + w * TIP, cy); ctx.lineTo(cx + w * TIP, cy + h); ctx.stroke();
         ctx.strokeStyle = "rgba(255,255,255,.18)";
-        ctx.beginPath(); ctx.moveTo(cx, cy + 40.5); ctx.lineTo(cx + CELL_W, cy + 40.5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy + h / 2); ctx.lineTo(cx + w, cy + h / 2); ctx.stroke();
         ctx.strokeStyle = "rgba(255,255,255,.28)";
-        ctx.strokeRect(cx + 0.5, cy + 0.5, CELL_W - 1, CELL_H - 1);
+        ctx.strokeRect(cx, cy, w, h);
         ctx.fillStyle = "rgba(255,255,255,.45)";
-        ctx.font = "10px system-ui";
-        ctx.fillText(String(i + 1), cx + 3, cy + 11);
+        ctx.font = `${Math.round(10 * px)}px system-ui`;
+        ctx.fillText(String(i + 1), cx + 3 * px, cy + 11 * px);
     }
     ctx.restore();
+    updateAtlasHint();
+}
+
+function updateAtlasHint() {
+    const { cols, rows, count } = atlasLayout(), { w, h } = cellSize();
+    const f = (v) => +v.toFixed(2);
+    $("atlasHint").innerHTML =
+        `Атлас <b>${atlasCanvas.width}×${atlasCanvas.height}</b>: ${cols}×${rows}, кадрів <b>${count}</b> по <b>${f(w)}×${f(h)}</b>. ` +
+        `Полум'я дивиться <b>вправо</b>, кінчик — на помаранчевій лінії (x=${f(w * TIP)}). ` +
+        `Для хвоста беруться лише перші ${f(w * TAIL)} px кадру (заштриховано), з ${f(w * FADE_FROM)} px вони плавно зникають.` +
+        (Number.isInteger(w) && Number.isInteger(h) ? "" : ` <span style="color:var(--err,#ff6b6b)">Розмір атласа не ділиться на сітку націло.</span>`);
+}
+
+// Кількість кадрів і сітка. Пишуться в config.atlas і йдуть в експорт default-config.json.
+function setAtlasLayout(patch) {
+    const cur = atlasLayout();
+    const int = (v, max) => clamp(Math.round(v) || 1, 1, max);
+    const next = { cols: int(patch.cols ?? cur.cols, MAX_GRID), rows: int(patch.rows ?? cur.rows, MAX_GRID) };
+    // сітка — властивість картинки. Якщо були задіяні всі комірки, лишаємо так і після зміни сітки
+    const allCells = !("count" in patch) && cur.count === cur.cols * cur.rows;
+    next.count = allCells ? next.cols * next.rows : int(patch.count ?? cur.count, next.cols * next.rows);
+    state.config.atlas = { ...state.config.atlas, ...next };
+    renderAtlasGrid();
+    saveState();
+    rebuildAtlas(true);
+}
+
+let atlasGridRefresh = [];
+function renderAtlasGrid() {
+    if (atlasGridRefresh.length) return atlasGridRefresh.forEach((r) => r());
+    const box = $("atlasGrid");
+    box.innerHTML = "";
+    const fields = [
+        { key: "count", label: "Кількість кадрів", min: 1, max: 120, step: 1, tip: "Скільки кадрів анімації бере гра — з першої комірки, зліва направо, рядок за рядком. Не більше, ніж кадрів у рядку × рядків" },
+        { key: "cols", label: "Кадрів у рядку", min: 1, max: 16, step: 1, tip: "Скільки кадрів по горизонталі на картинці атласа" },
+        { key: "rows", label: "Рядків", min: 1, max: 16, step: 1, tip: "Скільки рядків кадрів на картинці атласа" },
+    ];
+    for (const f of fields) atlasGridRefresh.push(numberRow(box, f, () => atlasLayout()[f.key], (v) => setAtlasLayout({ [f.key]: v })));
 }
 
 let atlasTimer = 0;
@@ -3563,8 +3755,8 @@ function rebuildAtlas(immediate) {
         drawAtlasView();
         // свіже полотно на кожну збірку: так PIXI гарантовано не підхопить старий кеш
         const copy = document.createElement("canvas");
-        copy.width = ATLAS_W;
-        copy.height = ATLAS_H;
+        copy.width = atlasCanvas.width;
+        copy.height = atlasCanvas.height;
         copy.getContext("2d").drawImage(atlasCanvas, 0, 0);
         const old = atlasTexture;
         atlasTexture = new PIXI.Texture({ source: new PIXI.CanvasSource({ resource: copy }) });
@@ -3579,36 +3771,21 @@ function setSourceTag() {
     const tag = $("srcTag");
     tag.className = "tag on";
     if (atlasSource.kind === "default") { tag.textContent = "вбудований fire.png"; tag.className = "tag"; }
-    else if (atlasSource.kind === "atlas") tag.textContent = `атлас: ${atlasSource.names[0]}`;
-    else tag.textContent = `сіквенція: ${atlasSource.frames.length} кадр(ів)`;
-    $("seqControls").hidden = atlasSource.kind !== "sequence";
-    const list = $("seqFiles");
-    list.hidden = atlasSource.kind !== "sequence";
-    list.textContent = atlasSource.kind === "sequence" ? atlasSource.names.join(", ") : "";
-}
-
-async function useSequence(files) {
-    files = files.filter((f) => f.type.startsWith("image/")).sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-    if (!files.length) return;
-    const frames = await Promise.all(files.map(fileToImage));
-    atlasSource = { kind: "sequence", frames, names: files.map((f) => f.name) };
-    setSourceTag();
-    rebuildAtlas(true);
-    const n = frames.length;
-    message(n === FRAMES ? `Сіквенція: ${n} кадрів` : `Сіквенція: ${n} кадр(ів) → ${state.seq.mapping === "loop" ? "зациклено" : "розподілено"} на ${FRAMES}`, "ok");
+    else tag.textContent = `атлас: ${atlasSource.names[0]}`;
 }
 
 async function useAtlasImage(file) {
     const img = await fileToImage(file);
-    atlasSource = { kind: "atlas", image: img, frames: [], names: [file.name] };
+    atlasSource = { kind: "atlas", image: img, names: [file.name] };
     setSourceTag();
     rebuildAtlas(true);
-    if (img.width !== ATLAS_W || img.height !== ATLAS_H) message(`Атлас ${img.width}×${img.height} розтягнуто до ${ATLAS_W}×${ATLAS_H}`, "err");
-    else message("Атлас завантажено", "ok");
+    const { w, h } = cellSize(), { cols, rows } = atlasLayout();
+    if (!Number.isInteger(w) || !Number.isInteger(h)) message(`Атлас ${img.width}×${img.height} не ділиться на сітку ${cols}×${rows} — задайте кадри в рядку й рядки`, "err");
+    else message(`Атлас ${img.width}×${img.height}: ${cols}×${rows}, кадр ${w}×${h}. Перевірте кількість кадрів і сітку`, "ok");
 }
 
 async function useDefaultAtlas() {
-    atlasSource = { kind: "default", image: await loadImage(DEFAULT_ATLAS_URL), frames: [], names: ["fire.png"] };
+    atlasSource = { kind: "default", image: await loadImage(DEFAULT_ATLAS_URL), names: ["fire.png"] };
     setSourceTag();
     rebuildAtlas(true);
 }
@@ -3628,12 +3805,15 @@ function importConfigText(text, name = "JSON") {
         if (Number.isFinite(legacyTarget.width)) state.panel = { w: legacyTarget.width, h: legacyTarget.height };
     }
     for (const k of LEGACY_KEYS) delete parsed[k];
+    // у старих config.json atlas був шляхом до картинки, а не розміткою
+    if (parsed.atlas != null && (typeof parsed.atlas !== "object" || Array.isArray(parsed.atlas))) delete parsed.atlas;
     state.config = mergeConfig(DEFAULT_CONFIG, parsed);
     if (!state.config.modes[state.config.mode]) state.config.mode = Object.keys(state.config.modes)[0];
     renderControls();
+    renderAtlasGrid();
     syncPointInputs();
     onConfigChanged();
-    rebuildEngine();
+    rebuildAtlas(true);
     message(`Конфіг ${name} завантажено` + (notes.length ? ` (${notes.join(", ")})` : ""), "ok");
 }
 
@@ -3653,8 +3833,9 @@ async function handleFiles(fileList) {
     const jsons = files.filter((f) => f.name.toLowerCase().endsWith(".json"));
     const images = files.filter((f) => f.type.startsWith("image/"));
     for (const f of jsons) importConfigText(await f.text(), f.name);
-    if (images.length) await useSequence(images);
-    if (!jsons.length && !images.length) message("Не знайдено ні .json, ні зображень", "err");
+    if (images.length) await useAtlasImage(images[0]);
+    if (images.length > 1) message(`Узято лише перше зображення як атлас: ${images[0].name}`, "err");
+    if (!jsons.length && !images.length) message("Не знайдено ні .json, ні зображення", "err");
 }
 
 // ---------------------------------------------------------------- UI конфігу
@@ -3697,12 +3878,6 @@ const REFLECTION_FIELDS = [
     { key: "offsetX", label: "Зсув X", min: -100, max: 100, step: 1 },
     { key: "offsetY", label: "Зсув Y", min: -100, max: 100, step: 1 },
     { key: "radius", label: "Радіус кутів", min: 0, max: 60, step: 1 },
-];
-const SEQ_FIELDS = [
-    { key: "scale", label: "Масштаб кадру", min: 0.1, max: 4, step: 0.01 },
-    { key: "offsetX", label: "Зсув X", min: -128, max: 128, step: 1 },
-    { key: "offsetY", label: "Зсув Y", min: -80, max: 80, step: 1 },
-    { key: "rotation", label: "Поворот, °", min: -180, max: 180, step: 1 },
 ];
 
 // Рядок «повзунок + число». get/set читають і пишуть значення у стан.
@@ -3841,19 +4016,190 @@ function renderControls() {
     groupRows(clearSection("secSparks"), SPARK_FIELDS, () => state.config.sparks, onConfigChanged);
     groupRows(clearSection("secImpact"), IMPACT_FIELDS, () => state.config.impact, onConfigChanged);
     groupRows(clearSection("secReflection", true), REFLECTION_FIELDS, () => state.config.reflection, onConfigChanged);
+    renderColors();
+}
+
+// ---------------------------------------------------------------- кольори (config.colors)
+// Один колір на елемент; світліші й темніші відтінки рушій виводить з нього сам.
+const COLOR_GROUPS = [
+    { key: "tail", label: "Хвіст", tip: "Стрічка хвоста" },
+    { key: "glow", label: "Сяйво", tip: "Сяйво навколо голови в польоті та спалах удару" },
+    { key: "sparks", label: "Іскри", tip: "Іскри в польоті й уламки при ударі" },
+    { key: "impactFlame", label: "Язики удару", tip: "Спалах у точці удару" },
+    { key: "impactBurst", label: "Вибух удару", tip: "Клуби, що розлітаються від точки удару" },
+];
+const themeOf = (c) => Object.fromEntries(COLOR_GROUPS.map((g) => [g.key, c]));
+// Готові теми: усі кольори розділу одним кліком
+const COLOR_THEMES = {
+    "🔥 Вогонь": null, // стандартні з default-config.json
+    "💧 Синій": themeOf("#0080ff"),
+    "🍀 Зелений": themeOf("#40ff00"),
+    "🔮 Фіолетовий": themeOf("#c000ff"),
+};
+// Старі конфіги зберігали по три кольори на елемент: беремо колір між холодним і теплим (для стандартних — #ff8000)
+function normalizeColors(colors) {
+    const out = { ...(DEFAULT_CONFIG.colors || {}) };
+    for (const g of COLOR_GROUPS) {
+        const v = colors?.[g.key];
+        if (typeof v === "string") out[g.key] = v;
+        else if (Array.isArray(v) && v.length === 3) {
+            if (g.key === "impactFlame") out[g.key] = v[0];
+            else {
+                const a = hexToRgb(v[0]), b = hexToRgb(v[1]);
+                out[g.key] = rgbToHex(...a.map((x, i) => (x + b[i]) / 2));
+            }
+        }
+    }
+    return out; // sparkFresh / sparkCooling тепер виводяться з кольору іскор
+}
+
+// ---------------------------------------------------------------- палітра кольорів (спливаюча)
+const CP_PRESETS = [
+    "#ffffff", "#fff1ae", "#ffe3a0", "#ffff00", "#ffbd37", "#ff873c", "#ff6723", "#ff0000", "#b01000",
+    "#ffd6ff", "#ff40ff", "#e437ff", "#a03cff", "#8000ff", "#aef1ff", "#00ffff", "#37bdff", "#0000ff",
+    "#eaffae", "#b0ff40", "#00ff00", "#00a040", "#ffe0c0", "#c0c0c0", "#808080", "#404040", "#000000",
+];
+const hexToRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgbToHex = (r, g, b) => "#" + [r, g, b].map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0")).join("");
+function rgbToHsv([r, g, b]) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    let h = 0;
+    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, max ? d / max : 0, max];
+}
+function hsvToHex(h, s, v) {
+    const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return rgbToHex(f(5) * 255, f(3) * 255, f(1) * 255);
+}
+const picker = (() => {
+    const pop = $("cp"), sv = $("cpSv"), hue = $("cpHue"), hex = $("cpHex");
+    let hsv = [0, 1, 1], onPick = null, anchor = null;
+    for (const c of CP_PRESETS) {
+        const b = Object.assign(document.createElement("button"), { title: c });
+        b.style.background = c;
+        b.addEventListener("click", () => setColor(c, true));
+        $("cpPresets").append(b);
+    }
+    function render() {
+        const [h, s, v] = hsv, color = hsvToHex(h, s, v);
+        sv.style.backgroundColor = hsvToHex(h, 1, 1);
+        Object.assign($("cpSvKnob").style, { left: s * 100 + "%", top: (1 - v) * 100 + "%" });
+        $("cpHueKnob").style.left = (h / 360) * 100 + "%";
+        $("cpPrev").style.background = color;
+        if (document.activeElement !== hex) hex.value = color;
+        return color;
+    }
+    function setColor(color, emit) {
+        hsv = rgbToHsv(hexToRgb(color));
+        render();
+        if (emit) onPick?.(color);
+    }
+    function drag(el, apply) {
+        el.addEventListener("pointerdown", (e) => {
+            el.setPointerCapture(e.pointerId);
+            const move = (ev) => {
+                const r = el.getBoundingClientRect();
+                apply(clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1));
+                onPick?.(render());
+            };
+            move(e);
+            el.onpointermove = move;
+            el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; };
+        });
+    }
+    drag(sv, (x, y) => { hsv[1] = x; hsv[2] = 1 - y; });
+    drag(hue, (x) => { hsv[0] = Math.min(359.9, x * 360); });
+    hex.addEventListener("input", () => {
+        const v = hex.value.trim().replace(/^#?/, "#");
+        if (/^#[0-9a-f]{6}$/i.test(v)) setColor(v.toLowerCase(), true);
+    });
+    function close() {
+        pop.classList.remove("open");
+        anchor?.classList.remove("active");
+        anchor = onPick = null;
+    }
+    $("cpClose").addEventListener("click", close);
+    document.addEventListener("pointerdown", (e) => { if (anchor && !pop.contains(e.target) && e.target !== anchor) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && anchor) close(); });
+    return {
+        open(el, title, color, pick) {
+            if (anchor === el) return close();
+            anchor?.classList.remove("active");
+            anchor = el;
+            el.classList.add("active");
+            onPick = pick;
+            $("cpTitle").textContent = title;
+            setColor(color, false);
+            pop.classList.add("open");
+            const r = el.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+            pop.style.left = clamp(r.left, 8, innerWidth - pr.width - 8) + "px";
+            pop.style.top = (r.bottom + pr.height + 8 > innerHeight ? Math.max(8, r.top - pr.height - 6) : r.bottom + 6) + "px";
+        },
+        close,
+    };
+})();
+
+// Кнопка-зразок кольору: клік відкриває палітру
+function colorSwatch(title, get, set) {
+    const b = Object.assign(document.createElement("button"), { className: "swatch", title });
+    const paintSwatch = () => (b.style.background = get());
+    paintSwatch();
+    b.addEventListener("click", () => picker.open(b, title, get(), (c) => { set(c); paintSwatch(); }));
+    return b;
+}
+
+let colorsTimer = 0;
+function onColorsChanged() {
+    saveState();
+    // кольори впікаються в текстури, тож рушій треба перебудувати
+    clearTimeout(colorsTimer);
+    colorsTimer = setTimeout(() => {
+        rebuildEngine();
+        try { FlightEngine.validate?.(state.config); } catch (e) { message("Помилка конфігу: " + e.message, "err"); }
+        scheduleLive();
+    }, 120);
+}
+function renderColors() {
+    picker.close();
+    const box = clearSection("secColors");
+    box.insertAdjacentHTML("beforeend", '<div class="hint">Клікніть на колір, щоб вибрати його з палітри. Світліші й темніші відтінки рушій виводить сам. Голову полум\'я й язики вздовж хвоста фарбує сам атлас.</div>');
+    state.config.colors = normalizeColors(state.config.colors);
+    const colors = () => state.config.colors;
+    // готові теми
+    const themes = document.createElement("div");
+    themes.className = "btns";
+    for (const [name, theme] of Object.entries(COLOR_THEMES)) {
+        const b = Object.assign(document.createElement("button"), { textContent: name });
+        b.addEventListener("click", () => {
+            state.config.colors = normalizeColors(theme || DEFAULT_CONFIG.colors);
+            renderColors();
+            onColorsChanged();
+            message(`Кольори: ${name}`, "ok");
+        });
+        themes.append(b);
+    }
+    box.append(themes);
+    for (const g of COLOR_GROUPS) {
+        const row = document.createElement("div");
+        row.className = "row check";
+        if (g.tip) row.title = g.tip;
+        const label = document.createElement("label");
+        label.textContent = g.label;
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;gap:8px;align-items:center";
+        const code = document.createElement("span");
+        code.className = "hint";
+        code.style.cssText = "margin:0;font-family:ui-monospace,monospace";
+        const get = () => colors()[g.key] || "#ffffff";
+        code.textContent = get();
+        wrap.append(colorSwatch(g.label, get, (v) => { colors()[g.key] = v; code.textContent = v; onColorsChanged(); }), code);
+        row.append(label, wrap);
+        box.append(row);
+    }
 }
 function renderModeSelectLabels(sel) {
     for (const opt of sel.options) opt.textContent = `${opt.value} (×${state.config.modes[opt.value].speed})`;
-}
-
-function renderSeqControls() {
-    const box = $("seqNums");
-    box.innerHTML = "";
-    groupRows(box, SEQ_FIELDS, () => state.seq, () => { saveState(); rebuildAtlas(); });
-    $("seqMapping").value = state.seq.mapping;
-    $("seqFit").value = state.seq.fit;
-    $("seqFlipX").checked = state.seq.flipX;
-    $("seqFlipY").checked = state.seq.flipY;
 }
 
 // ---------------------------------------------------------------- прості контролі сцени/тулбару
@@ -3911,7 +4257,7 @@ function initStaticControls() {
         if (!confirm("Скинути параметри, точки та налаштування сцени до стандартних?")) return;
         state = clone(DEFAULT_STATE);
         saveState();
-        renderControls(); renderSeqControls(); initToolbarValues(); refreshers.forEach((r) => r());
+        renderControls(); renderAtlasGrid(); initToolbarValues(); refreshers.forEach((r) => r());
         $("stageW").value = state.stage.w; $("stageH").value = state.stage.h;
         $("bgColor").value = state.stage.bgColor; $("bgTransparent").checked = false; $("bgFit").value = state.stage.bgFit;
         syncPointInputs(); applyStage(); rebuildAtlas(true);
@@ -3929,14 +4275,8 @@ function initStaticControls() {
     $("btnPlay").addEventListener("click", () => { stopAll(); play(); });
 
     // атлас
-    $("fileSeq").addEventListener("change", (e) => { useSequence([...e.target.files]); e.target.value = ""; });
-    $("fileSeqDir").addEventListener("change", (e) => { useSequence([...e.target.files]); e.target.value = ""; });
     $("fileAtlas").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) useAtlasImage(f); });
     $("btnAtlasDefault").addEventListener("click", () => useDefaultAtlas().then(() => message("Повернуто вбудований fire.png", "ok")));
-    $("seqMapping").addEventListener("change", () => { state.seq.mapping = $("seqMapping").value; saveState(); rebuildAtlas(); });
-    $("seqFit").addEventListener("change", () => { state.seq.fit = $("seqFit").value; saveState(); rebuildAtlas(); });
-    $("seqFlipX").addEventListener("change", () => { state.seq.flipX = $("seqFlipX").checked; saveState(); rebuildAtlas(); });
-    $("seqFlipY").addEventListener("change", () => { state.seq.flipY = $("seqFlipY").checked; saveState(); rebuildAtlas(); });
     $("atlasGuides").checked = state.atlasGuides;
     $("atlasGuides").addEventListener("change", () => { state.atlasGuides = $("atlasGuides").checked; drawAtlasView(); saveState(); });
 
@@ -3989,7 +4329,7 @@ function initToolbarValues() {
         await initPixi();
         initStaticControls();
         renderControls();
-        renderSeqControls();
+        renderAtlasGrid();
         applyStage();
         await useDefaultAtlas();
         play();

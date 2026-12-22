@@ -2,14 +2,17 @@
 // Вбудовує PIXI (з node_modules), рушій польоту з src/vfx/particle-flight,
 // default-config.json і fire.png, щоб сторінка відкривалась подвійним кліком без сервера та інтернету.
 //
-//   node tools/particle-flight-editor/build.js
+//   node tools/particle-flight-editor/build.js              (редактор лежить у tools/ всередині гри)
+//   node build.js F:/BOSS/games/redhot17                    (редактор окремо — шлях до гри аргументом)
 //
 // Запускайте після кожної зміни рушія, щоб редактор показував той самий політ, що й гра.
 const fs = require("fs");
 const path = require("path");
 
-const root = path.resolve(__dirname, "../..");
-const vfxDir = path.join(root, "src/vfx/particle-flight");
+const root = path.resolve(process.argv[2] || path.resolve(__dirname, "../.."));
+// рушій лежав у src/vfx, у redhot17 — у src/utils
+const vfxDir = ["src/utils/particle-flight", "src/vfx/particle-flight"].map((p) => path.join(root, p)).find((p) => fs.existsSync(path.join(p, "flight.js")));
+if (!vfxDir) throw new Error("Не знайдено рушій particle-flight у " + root + " (src/utils або src/vfx)");
 const read = (p) => fs.readFileSync(p, "utf8");
 
 // ES-модулі рушія → один скрипт без import/export
